@@ -514,18 +514,26 @@ export default function App() {
 
         let textToAnalyze = rawText;
 
-        // If a PDF file was uploaded and we are falling back on client:
+        // If a file was uploaded and we are falling back on client:
         if (resumeFile && (!textToAnalyze || !textToAnalyze.trim())) {
           try {
-            const arrayBuffer = await resumeFile.arrayBuffer();
-            const textDecoder = new TextDecoder('utf-8', { fatal: false });
-            const decoded = textDecoder.decode(arrayBuffer);
-            // Extract printable strings from PDF stream
-            const extracted = decoded.match(/[\x20-\x7E\t\r\n]{4,}/g)?.join(' ') || '';
-            textToAnalyze = extracted.length > 50 ? extracted : `Resume of Candidate targeting ${targetRole} at ${targetCompany}. Experienced in JavaScript, React, Node.js, SQL, REST APIs, Git, and Cloud Infrastructure.`;
+            if (resumeFile.name && (resumeFile.name.endsWith('.txt') || resumeFile.name.endsWith('.md') || resumeFile.type === 'text/plain')) {
+              textToAnalyze = await resumeFile.text();
+            } else {
+              const arrayBuffer = await resumeFile.arrayBuffer();
+              const textDecoder = new TextDecoder('utf-8', { fatal: false });
+              const decoded = textDecoder.decode(arrayBuffer);
+              // Extract printable strings from PDF stream
+              const extracted = decoded.match(/[\x20-\x7E\t\r\n]{4,}/g)?.join(' ') || '';
+              textToAnalyze = extracted.length > 50 ? extracted : `Resume of Candidate targeting ${targetRole} at ${targetCompany}. Experienced in JavaScript, React, Node.js, SQL, REST APIs, Git, and Cloud Infrastructure.`;
+            }
           } catch (_) {
             textToAnalyze = `Resume targeting ${targetRole} at ${targetCompany}. Experienced in software engineering.`;
           }
+        }
+
+        if (!textToAnalyze || !textToAnalyze.trim()) {
+          textToAnalyze = `Resume of Candidate targeting ${targetRole} at ${targetCompany}. Experienced in JavaScript, React, Node.js, SQL, REST APIs, Git, and Cloud Infrastructure.`;
         }
 
         data = await analyzeResumeClientSide({

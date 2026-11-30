@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Upload,
   FileText,
@@ -17,7 +17,10 @@ import {
   WifiOff,
   Globe,
   Target,
-  CheckCircle
+  CheckCircle,
+  X,
+  FileCheck,
+  File
 } from 'lucide-react';
 import {
   TOP_COMPANIES,
@@ -68,6 +71,9 @@ export default function ResumeUploader({ onParse, isLoading }) {
   const [activeTab, setActiveTab] = useState(draft?.activeTab || 'upload'); // 'upload' | 'text'
   const [file, setFile] = useState(null);
   const [resumeText, setResumeText] = useState(draft?.resumeText || '');
+  const [isDragging, setIsDragging] = useState(false);
+  const [fileSizeText, setFileSizeText] = useState('');
+  const fileInputRef = useRef(null);
 
   // Target Interview Details
   const [companySelect, setCompanySelect] = useState(draft?.companySelect || 'Google');
@@ -195,10 +201,76 @@ export default function ResumeUploader({ onParse, isLoading }) {
     }
   };
 
+  const processSelectedFile = async (selectedFile) => {
+    if (!selectedFile) return;
+    setFile(selectedFile);
+
+    // Format readable file size
+    const sizeKb = (selectedFile.size / 1024).toFixed(1);
+    const sizeMb = (selectedFile.size / (1024 * 1024)).toFixed(2);
+    setFileSizeText(selectedFile.size > 1024 * 1024 ? `${sizeMb} MB` : `${sizeKb} KB`);
+
+    // If plain text file or markdown, read directly into resumeText
+    if (
+      selectedFile.type === 'text/plain' ||
+      selectedFile.name.endsWith('.txt') ||
+      selectedFile.name.endsWith('.md')
+    ) {
+      try {
+        const text = await selectedFile.text();
+        if (text && text.trim()) {
+          setResumeText(text);
+        }
+      } catch (_) {}
+    } else if (
+      selectedFile.type === 'application/pdf' ||
+      selectedFile.name.toLowerCase().endsWith('.pdf')
+    ) {
+      // Light client-side text extraction as backup
+      try {
+        const buffer = await selectedFile.arrayBuffer();
+        const decoded = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+        const extracted = decoded.match(/[\x20-\x7E\t\r\n]{4,}/g)?.join(' ') || '';
+        if (extracted && extracted.length > 50) {
+          setResumeText(extracted);
+        }
+      } catch (_) {}
+    }
+  };
+
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+      processSelectedFile(e.target.files[0]);
     }
+    // Reset input value so re-selecting identical file works cleanly
+    e.target.value = '';
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processSelectedFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleRemoveFile = (e) => {
+    if (e) e.stopPropagation();
+    setFile(null);
+    setFileSizeText('');
   };
 
   const handleLoadSample = () => {
@@ -322,18 +394,22 @@ export default function ResumeUploader({ onParse, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (activeTab === 'upload' && !file) {
-      alert('Please select a PDF resume file or switch to Text input tab.');
+    if (activeTab === 'upload' && !file && !resumeText.trim()) {
+      alert('Please select or drop a candidate resume file (PDF, DOCX, TXT), or switch to the Paste Text tab.');
       return;
     }
     if (activeTab === 'text' && !resumeText.trim()) {
-      alert('Please enter or paste resume text.');
+      alert('Please enter or paste your resume text.');
       return;
     }
 
     const formData = new FormData();
     if (activeTab === 'upload' && file) {
       formData.append('resumeFile', file);
+      // Also attach any extracted or candidate text as fallback
+      if (resumeText && resumeText.trim()) {
+        formData.append('resumeText', resumeText);
+      }
     } else {
       formData.append('resumeText', resumeText);
     }
@@ -699,44 +775,156 @@ export default function ResumeUploader({ onParse, isLoading }) {
 
           {/* Upload / Text Area Input */}
           {activeTab === 'upload' ? (
-            <div className="border-2 border-dashed border-slate-700 hover:border-indigo-500/50 rounded-2xl p-7 text-center bg-slate-950/40 transition">
+            <div
+              onDragOver={handleDragOver}
+              onDragEnter={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border-2 border-dashed rounded-2xl p-7 text-center transition cursor-pointer select-none ${
+                isDragging
+                  ? 'border-indigo-400 bg-indigo-950/40 ring-2 ring-indigo-500/50 scale-[1.005]'
+                  : file
+                  ? 'border-emerald-500/50 bg-emerald-950/10 hover:border-emerald-400/80'
+                  : 'border-slate-700 hover:border-indigo-500/60 bg-slate-950/40 hover:bg-slate-950/70'
+              }`}
+            >
               <input
+                ref={fileInputRef}
                 type="file"
-                accept=".pdf"
+                accept=".pdf,.PDF,.docx,.doc,.txt,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
                 onChange={handleFileChange}
                 className="hidden"
-                id="resume-pdf-input"
+                id="resume-file-input"
               />
-              <label htmlFor="resume-pdf-input" className="cursor-pointer space-y-2.5 block">
-                <div className="w-12 h-12 rounded-full bg-indigo-600/10 border border-indigo-500/30 mx-auto flex items-center justify-center text-indigo-400">
-                  <Upload className="w-6 h-6" />
+
+              {file ? (
+                <div className="space-y-3">
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/30 mx-auto flex items-center justify-center text-emerald-400">
+                    <FileCheck className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Resume Ready for Analysis & PII Redaction</span>
+                    </div>
+                    <p className="text-sm font-bold text-white flex items-center justify-center gap-2">
+                      <span className="truncate max-w-md">{file.name}</span>
+                      {fileSizeText && (
+                        <span className="text-xs text-slate-400 font-normal">({fileSizeText})</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Click anywhere or drag & drop another file to replace • Layer 1 Privacy Shield active
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fileInputRef.current?.click();
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+                    >
+                      Change File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveFile}
+                      className="px-3.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-xs font-semibold text-rose-300 border border-rose-500/30 transition flex items-center gap-1"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-slate-200">
-                    {file ? (
-                      <span className="text-emerald-400 font-bold flex items-center justify-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4" />
-                        {file.name}
-                      </span>
-                    ) : (
-                      'Click to select or drag & drop candidate PDF resume'
-                    )}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Layer 1 Privacy Shield will automatically strip all PII and demographics
-                  </p>
+              ) : (
+                <div className="space-y-3">
+                  <div
+                    className={`w-14 h-14 rounded-full mx-auto flex items-center justify-center transition ${
+                      isDragging
+                        ? 'bg-indigo-600/20 border border-indigo-400 text-indigo-300 scale-110 animate-pulse'
+                        : 'bg-indigo-600/10 border border-indigo-500/30 text-indigo-400'
+                    }`}
+                  >
+                    <Upload className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-200">
+                      {isDragging ? (
+                        <span className="text-indigo-400 font-bold">Release to drop resume file here</span>
+                      ) : (
+                        'Click to select or drag & drop candidate resume'
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Supports PDF, DOCX, TXT, RTF (Up to 10MB)
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Layer 1 Privacy Shield will automatically strip all PII and demographics
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fileInputRef.current?.click();
+                      }}
+                      className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Browse Files
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleLoadSample();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition"
+                    >
+                      Load Sample Resume
+                    </button>
+                  </div>
                 </div>
-              </label>
+              )}
             </div>
           ) : (
-            <div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Direct Resume Text Input</span>
+                <button
+                  type="button"
+                  onClick={handleLoadSample}
+                  className="text-indigo-400 hover:text-indigo-300 underline font-medium"
+                >
+                  Load Sample (Google SWE)
+                </button>
+              </div>
               <textarea
                 rows={7}
                 value={resumeText}
                 onChange={(e) => setResumeText(e.target.value)}
-                placeholder="Paste candidate resume raw text here..."
+                placeholder="Paste candidate resume raw text here (experience, skills, projects)..."
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-200 font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
               />
+              {resumeText.trim() && (
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span className="text-emerald-400 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {resumeText.trim().split(/\s+/).length} words ready for parsing
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setResumeText('')}
+                    className="text-slate-500 hover:text-rose-400"
+                  >
+                    Clear text
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
