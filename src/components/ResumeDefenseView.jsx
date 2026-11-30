@@ -266,7 +266,7 @@ export default function ResumeDefenseView({
         <CompanyDefenseMode
           resumeClaims={claims.map(c => c.rawText)}
           onStartDefense={(comp, qs) => {
-            setActiveTab('cross_exam');
+            // Keep user on the Company Defense view so they can review and practice questions
           }}
         />
       )}

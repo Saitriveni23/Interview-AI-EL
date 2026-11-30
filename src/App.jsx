@@ -306,13 +306,18 @@ function UploadPage({
             )}
 
             {activeResultTab === 'interview' && (
-              <Suspense fallback={<PageLoader />}>
-                <InterviewPanel
-                  targetInfo={parseResult.targetInfo}
-                  candidateSkills={parseResult.candidateProfile?.skills || []}
-                  redactedResumeText={parseResult.redactedText || ''}
-                />
-              </Suspense>
+              <div className="space-y-6">
+                <Suspense fallback={null}>
+                  <WebcamBodyLanguageCoach />
+                </Suspense>
+                <Suspense fallback={<PageLoader />}>
+                  <InterviewPanel
+                    targetInfo={parseResult.targetInfo}
+                    candidateSkills={parseResult.candidateProfile?.skills || []}
+                    redactedResumeText={parseResult.redactedText || ''}
+                  />
+                </Suspense>
+              </div>
             )}
 
             {activeResultTab === 'intelligence' && (

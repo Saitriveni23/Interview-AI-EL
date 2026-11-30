@@ -195,10 +195,7 @@ export default function GitHubVerifier({ resumeClaims = [], onVerified }) {
     setClaimVerifications({});
 
     try {
-      const [profileResult, langResult] = await Promise.all([
-        scanGitHubProfile(username.trim()),
-        getLanguageBreakdown(username.trim())
-      ]);
+      const profileResult = await scanGitHubProfile(username.trim());
 
       if (profileResult.error) {
         setError(profileResult.message || 'Failed to scan GitHub profile');
@@ -206,13 +203,15 @@ export default function GitHubVerifier({ resumeClaims = [], onVerified }) {
         return;
       }
 
+      const langResult = await getLanguageBreakdown(profileResult.repos);
+
       setScanResult(profileResult);
       setLangBreakdown(langResult);
 
-      // Verify each resume claim against repos
+      // Verify each resume claim against the already-fetched repos list (prevents rate limiting)
       if (resumeClaims.length > 0) {
         const verifyPromises = resumeClaims.map(async (claim, idx) => {
-          const result = await verifyProjectClaim(claim, username.trim());
+          const result = await verifyProjectClaim(claim, profileResult.repos);
           return [idx, result];
         });
 
@@ -269,7 +268,7 @@ export default function GitHubVerifier({ resumeClaims = [], onVerified }) {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !scanning && handleScan()}
-            placeholder="Enter your GitHub username"
+            placeholder="Enter GitHub username or profile URL (e.g. Saitriveni23)"
             className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none focus:ring-2 focus:ring-indigo-500 transition"
           />
         </div>
@@ -285,6 +284,25 @@ export default function GitHubVerifier({ resumeClaims = [], onVerified }) {
           )}
         </button>
       </div>
+
+      {/* Quick Suggestions */}
+      {!scanResult && (
+        <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-400">
+          <span className="text-slate-500">Quick Test:</span>
+          {['Saitriveni23', 'torvalds', 'gaearon'].map((user) => (
+            <button
+              key={user}
+              type="button"
+              onClick={() => {
+                setUsername(user);
+              }}
+              className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-slate-300 transition"
+            >
+              @{user}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Error */}
       {error && (

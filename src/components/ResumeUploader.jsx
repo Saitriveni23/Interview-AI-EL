@@ -222,20 +222,9 @@ export default function ResumeUploader({ onParse, isLoading }) {
           setResumeText(text);
         }
       } catch (_) {}
-    } else if (
-      selectedFile.type === 'application/pdf' ||
-      selectedFile.name.toLowerCase().endsWith('.pdf')
-    ) {
-      // Light client-side text extraction as backup
-      try {
-        const buffer = await selectedFile.arrayBuffer();
-        const decoded = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-        const extracted = decoded.match(/[\x20-\x7E\t\r\n]{4,}/g)?.join(' ') || '';
-        if (extracted && extracted.length > 50) {
-          setResumeText(extracted);
-        }
-      } catch (_) {}
     }
+    // Note: PDF files are stored in `file` and parsed server-side / on submission.
+    // We avoid running heavy regex decoders over binary streams here to prevent UI freezing.
   };
 
   const handleFileChange = (e) => {
@@ -819,16 +808,13 @@ export default function ResumeUploader({ onParse, isLoading }) {
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        fileInputRef.current?.click();
-                      }}
-                      className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+                    <label
+                      htmlFor="resume-file-input"
+                      onClick={(e) => e.stopPropagation()}
+                      className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition cursor-pointer"
                     >
                       Change File
-                    </button>
+                    </label>
                     <button
                       type="button"
                       onClick={handleRemoveFile}
@@ -866,17 +852,14 @@ export default function ResumeUploader({ onParse, isLoading }) {
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        fileInputRef.current?.click();
-                      }}
-                      className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
+                    <label
+                      htmlFor="resume-file-input"
+                      onClick={(e) => e.stopPropagation()}
+                      className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      Browse Files
-                    </button>
+                      <span>Browse Files</span>
+                    </label>
                     <button
                       type="button"
                       onClick={(e) => {

@@ -189,8 +189,16 @@ export default function CompanyDefenseMode({ resumeClaims = [], onStartDefense }
   const company = COMPANY_CONFIG[selectedCompany];
 
   const handlePrepare = async () => {
-    if (!resumeClaims.length && !company) return;
     setGenerating(true);
+
+    const effectiveClaims = (resumeClaims && resumeClaims.length > 0)
+      ? resumeClaims
+      : [
+          'Engineered full-stack React and Node.js microservices serving 10M requests',
+          'Optimized PostgreSQL queries reducing latency by 35%',
+          'Architected CI/CD pipeline and Docker container infrastructure on AWS',
+          'Designed distributed in-memory cache layer improving throughput'
+        ];
 
     // Slight delay to show loading state
     await new Promise((r) => setTimeout(r, 400));
@@ -202,7 +210,7 @@ export default function CompanyDefenseMode({ resumeClaims = [], onStartDefense }
     questions.push(...company.questionStyle.map((q) => ({ type: 'style', text: q })));
 
     // Add claim-specific questions
-    for (const claim of resumeClaims.slice(0, 3)) {
+    for (const claim of effectiveClaims.slice(0, 3)) {
       const claimQuestions = company.generateFromClaim(claim);
       for (const q of claimQuestions) {
         questions.push({ type: 'claim', text: q, claim });
@@ -290,7 +298,7 @@ export default function CompanyDefenseMode({ resumeClaims = [], onStartDefense }
         {/* CTA */}
         <button
           onClick={handlePrepare}
-          disabled={generating || (!resumeClaims.length && !company)}
+          disabled={generating}
           className="w-full mt-2 py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50"
           style={{ background: company.accent }}
         >

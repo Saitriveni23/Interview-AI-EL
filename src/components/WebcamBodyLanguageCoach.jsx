@@ -42,17 +42,17 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
       });
 
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
-
       setCameraActive(true);
       setHasPermission(true);
 
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch((e) => console.warn('Play error:', e));
+      }
+
       // Analyze frames every 600ms for lightweight CPU performance
       intervalRef.current = setInterval(() => {
-        if (canvasRef.current && videoRef.current) {
+        if (canvasRef.current && videoRef.current && videoRef.current.readyState >= 2) {
           const res = analyzeVideoFrame(canvasRef.current, videoRef.current);
           setMetrics(res);
           if (onMetricsUpdate) onMetricsUpdate(res);
@@ -76,6 +76,15 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
     }
     setCameraActive(false);
   };
+
+  useEffect(() => {
+    if (cameraActive && streamRef.current && videoRef.current) {
+      if (videoRef.current.srcObject !== streamRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+      }
+      videoRef.current.play().catch((err) => console.warn('Video autoPlay prevented:', err));
+    }
+  }, [cameraActive]);
 
   useEffect(() => {
     return () => {
@@ -124,14 +133,14 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
         {/* Video stream viewport */}
         <div className="md:col-span-7 relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800 aspect-video flex items-center justify-center">
-          {cameraActive ? (
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="w-full h-full object-cover transform -scale-x-100"
-            />
-          ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`w-full h-full object-cover transform -scale-x-100 ${cameraActive ? 'block' : 'hidden'}`}
+          />
+          {!cameraActive && (
             <div className="text-center p-6 space-y-2">
               <div className="w-12 h-12 rounded-full bg-slate-800/80 border border-slate-700/60 flex items-center justify-center mx-auto text-slate-400">
                 <Video className="w-6 h-6" />
