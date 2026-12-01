@@ -167,3 +167,190 @@ body.light-mode ::-webkit-scrollbar-thumb:hover {
     color: #334155 !important;
   }
 }
+
+/* Bauhaus inspired editorial theme */
+:root {
+  --bauhaus-paper: #f3efdf;
+  --bauhaus-card: #fffdf5;
+  --bauhaus-ink: #171717;
+  --bauhaus-rule: #1e1e1e;
+  --bauhaus-red: #e43d2b;
+  --bauhaus-blue: #2456a6;
+  --bauhaus-yellow: #f2c230;
+}
+
+body {
+  background-color: var(--bauhaus-paper);
+  color: var(--bauhaus-ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+body.light-mode {
+  background-color: var(--bauhaus-paper) !important;
+  color: var(--bauhaus-ink) !important;
+}
+
+/* Replace the original dark shell with warm paper and ink. */
+.bg-slate-950,
+.bg-slate-950\/60,
+.bg-slate-950\/70,
+.bg-slate-950\/40,
+.min-h-screen.bg-slate-950 {
+  background-color: var(--bauhaus-paper) !important;
+  color: var(--bauhaus-ink) !important;
+}
+
+.bg-slate-900 {
+  background-color: var(--bauhaus-card) !important;
+  border-color: var(--bauhaus-rule) !important;
+  color: var(--bauhaus-ink) !important;
+  box-shadow: 3px 3px 0 rgb(23 23 23 / 0.12);
+}
+
+.bg-slate-800,
+.bg-slate-800\/60,
+.bg-slate-800\/50,
+.bg-slate-800\/40 {
+  background-color: #e7e1cf !important;
+  border-color: var(--bauhaus-rule) !important;
+  color: var(--bauhaus-ink) !important;
+}
+
+.border-slate-800,
+.border-slate-800\/80,
+.border-slate-700,
+.border-slate-700\/50 {
+  border-color: var(--bauhaus-rule) !important;
+}
+
+.text-white,
+.text-slate-100,
+.text-slate-200,
+.text-slate-300 {
+  color: var(--bauhaus-ink) !important;
+}
+
+.text-slate-400 {
+  color: #514e46 !important;
+}
+
+.text-slate-500,
+.text-slate-600 {
+  color: #716b5d !important;
+}
+
+/* Primary controls use Bauhaus red, with blue and yellow accents. */
+.bg-indigo-600,
+.hover\:bg-indigo-600:hover,
+.hover\:bg-indigo-500:hover {
+  background-color: var(--bauhaus-red) !important;
+}
+
+.text-indigo-300,
+.text-indigo-400,
+.hover\:text-indigo-300:hover,
+.hover\:text-indigo-400:hover {
+  color: var(--bauhaus-blue) !important;
+}
+
+.border-indigo-500\/20,
+.border-indigo-500\/30,
+.border-indigo-500\/40 {
+  border-color: var(--bauhaus-blue) !important;
+}
+
+.bg-indigo-500\/10,
+.bg-indigo-600\/20 {
+  background-color: rgb(36 86 166 / 0.1) !important;
+}
+
+/* Crisp geometric surfaces and controls. */
+.rounded-xl {
+  border-radius: 3px !important;
+}
+
+.rounded-2xl {
+  border-radius: 5px !important;
+}
+
+.rounded-lg {
+  border-radius: 2px !important;
+}
+
+.rounded-full {
+  border-radius: 9999px !important;
+}
+
+button {
+  transition: transform 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+/* Printed index rail navigation. */
+aside {
+  background-color: #e9e3d2 !important;
+  border-color: var(--bauhaus-rule) !important;
+}
+
+aside button.text-slate-400 {
+  color: #514e46 !important;
+}
+
+aside button.bg-indigo-600,
+aside button.bg-indigo-600 span {
+  color: #fffdf5 !important;
+}
+
+aside .bg-indigo-950\/60 {
+  background-color: var(--bauhaus-yellow) !important;
+  border: 1px solid var(--bauhaus-rule) !important;
+}
+
+aside .text-indigo-300 {
+  color: var(--bauhaus-ink) !important;
+}
+
+/* Poster-style dashboard welcome panel. */
+.bg-gradient-to-br.from-indigo-600 {
+  background: var(--bauhaus-red) !important;
+  border: 2px solid var(--bauhaus-ink);
+  border-radius: 5px !important;
+  box-shadow: 5px 5px 0 var(--bauhaus-ink) !important;
+}
+
+.bg-gradient-to-br.from-indigo-600 h1,
+.bg-gradient-to-br.from-indigo-600 p {
+  color: #fffdf5 !important;
+}
+
+.bg-gradient-to-br.from-indigo-600 button {
+  color: var(--bauhaus-ink) !important;
+  border: 2px solid var(--bauhaus-ink);
+  border-radius: 2px !important;
+}
+
+input,
+select,
+textarea {
+  border-radius: 2px !important;
+  border-color: var(--bauhaus-rule) !important;
+}
+
+@media (max-width: 640px) {
+  aside {
+    width: 4.25rem !important;
+  }
+
+  aside nav button {
+    justify-content: center;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  aside nav button span {
+    display: none;
+  }
+}
