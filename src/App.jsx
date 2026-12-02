@@ -15,7 +15,6 @@ const InterviewPanel = lazy(() => import('./components/InterviewPanel'));
 const VoiceInterviewMode = lazy(() => import('./components/VoiceInterviewMode'));
 const SessionReplay = lazy(() => import('./components/SessionReplay'));
 const JDParserView = lazy(() => import('./components/JDParserView'));
-const LeaderboardView = lazy(() => import('./components/LeaderboardView'));
 const FAANGCompanyPacks = lazy(() => import('./components/FAANGCompanyPacks'));
 const VoiceFlashcardsView = lazy(() => import('./components/VoiceFlashcardsView'));
 const WebcamBodyLanguageCoach = lazy(() => import('./components/WebcamBodyLanguageCoach'));
@@ -681,16 +680,6 @@ export default function App() {
                 setActivePage('interview');
               }}
               onNavigate={handleNavigate}
-            />
-          </Suspense>
-        );
-
-      case 'leaderboard':
-        return (
-          <Suspense fallback={<PageLoader />}>
-            <LeaderboardView
-              currentUser={currentUser}
-              sessions={sessions}
             />
           </Suspense>
         );

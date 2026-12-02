@@ -11,7 +11,6 @@ import {
   Brain,
   Mic,
   FileSearch,
-  Trophy,
   History,
   Building2,
   Briefcase
@@ -30,7 +29,6 @@ const NAV_ITEMS = [
   { id: 'voice', label: 'Voice Practice', icon: Mic },
   { id: 'flashcards', label: 'Voice Flashcards', icon: Zap },
   { id: 'intelligence', label: 'Intelligence Radar', icon: Brain },
-  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
