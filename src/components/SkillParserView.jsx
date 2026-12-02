@@ -257,6 +257,7 @@ const minimumStudyWeeks =
   );
 
   const displayedPlan = generatedPlan || studyPlan;
+  const currentMatchPct = editableRequiredSkills.length === 0 ? 100 : Math.round(editableRequiredSkills.filter(skill => editableCandidateSkills.some(candidate => candidate.toLowerCase() === skill.toLowerCase())).length / editableRequiredSkills.length * 100);
 
   // Calculate total interactive lab checklist tasks across the roadmap
   const allModules = displayedPlan?.recommendedModules || [];
@@ -270,9 +271,9 @@ const minimumStudyWeeks =
   const completedTasksCount = Object.values(completedTasks).filter(Boolean).length;
   const progressPercentage = Math.min(100, Math.round((completedTasksCount / totalTasksCount) * 100));
   // Boost projected readiness towards 98% as candidate completes practical tasks
-  const remainingGap = Math.max(0, 98 - (matchPct || 70));
+  const remainingGap = Math.max(0, 98 - currentMatchPct);
   const taskBoostPct = Math.round((progressPercentage / 100) * remainingGap);
-  const projectedReadiness = Math.min(100, (matchPct || 70) + taskBoostPct);
+  const projectedReadiness = Math.min(100, currentMatchPct + taskBoostPct);
 
   const effectiveCompany =
     targetInfo?.company ||
