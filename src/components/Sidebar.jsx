@@ -13,7 +13,6 @@ import {
   FileSearch,
   Trophy,
   History,
-  Layers,
   Building2,
   Briefcase
 } from 'lucide-react';
@@ -27,7 +26,6 @@ const NAV_ITEMS = [
   { id: 'jdparser', label: 'JD Importer', icon: FileSearch },
   { id: 'defense', label: 'Resume Defense', icon: ShieldAlert },
   { id: 'interview', label: 'Adaptive Interview', icon: PlayCircle },
-  { id: 'whiteboard', label: 'System Design', icon: Layers },
   { id: 'faang', label: 'Bar Raiser Packs', icon: Building2 },
   { id: 'voice', label: 'Voice Practice', icon: Mic },
   { id: 'flashcards', label: 'Voice Flashcards', icon: Zap },

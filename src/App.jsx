@@ -16,7 +16,6 @@ const VoiceInterviewMode = lazy(() => import('./components/VoiceInterviewMode'))
 const SessionReplay = lazy(() => import('./components/SessionReplay'));
 const JDParserView = lazy(() => import('./components/JDParserView'));
 const LeaderboardView = lazy(() => import('./components/LeaderboardView'));
-const SystemDesignWhiteboard = lazy(() => import('./components/SystemDesignWhiteboard'));
 const FAANGCompanyPacks = lazy(() => import('./components/FAANGCompanyPacks'));
 const VoiceFlashcardsView = lazy(() => import('./components/VoiceFlashcardsView'));
 const WebcamBodyLanguageCoach = lazy(() => import('./components/WebcamBodyLanguageCoach'));
@@ -703,13 +702,6 @@ export default function App() {
               candidateCV={parseResult?.redactedText || 'Senior Full Stack & Systems Engineer. TypeScript, React, Node.js, PostgreSQL, Redis, Docker, System Design, REST APIs, Git.'}
               onStartInterview={() => setActivePage('interview')}
             />
-          </Suspense>
-        );
-
-      case 'whiteboard':
-        return (
-          <Suspense fallback={<PageLoader />}>
-            <SystemDesignWhiteboard />
           </Suspense>
         );
 
