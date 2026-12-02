@@ -104,7 +104,8 @@ function SessionsPage({ sessions, onNavigate }) {
                     </td>
                     <td className="px-6 py-4">
                       <button
-                        onClick={() => onNavigate('upload')}
+                        onClick={() => onNavigate('interview')}
+                        title="Start an interview from this session"
                         className="text-slate-500 hover:text-indigo-400 transition"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -137,7 +138,8 @@ function UploadPage({
   defenseReport,
   onReportGenerated,
   sessions = [],
-  onStartTargetedPractice
+  onStartTargetedPractice,
+  onInterviewComplete
 }) {
   return (
     <div className="flex-1 overflow-y-auto">
@@ -191,6 +193,7 @@ function UploadPage({
                 targetInfo={{ company: 'Google', role: 'Full Stack Developer' }}
                 candidateSkills={['JavaScript', 'React', 'Node.js', 'SQL']}
                 redactedResumeText=""
+                onInterviewComplete={onInterviewComplete}
               />
             </Suspense>
           </div>
@@ -315,6 +318,7 @@ function UploadPage({
                     targetInfo={parseResult.targetInfo}
                     candidateSkills={parseResult.candidateProfile?.skills || []}
                     redactedResumeText={parseResult.redactedText || ''}
+                    onInterviewComplete={onInterviewComplete}
                   />
                 </Suspense>
               </div>
@@ -341,7 +345,7 @@ function UploadPage({
 // ============================================================
 // Dedicated Interview Prep Page (Screen 5)
 // ============================================================
-function InterviewPage({ parseResult, onNavigate, drillPreset = null }) {
+function InterviewPage({ parseResult, onNavigate, onInterviewComplete, drillPreset = null }) {
   const targetInfo = parseResult?.targetInfo || { company: 'Google', role: 'Full Stack Developer' };
   const candidateSkills = parseResult?.candidateProfile?.skills || ['JavaScript', 'React', 'Node.js', 'SQL', 'Python'];
   const redactedResumeText = parseResult?.redactedText || '';
@@ -376,6 +380,7 @@ function InterviewPage({ parseResult, onNavigate, drillPreset = null }) {
             candidateSkills={candidateSkills}
             redactedResumeText={redactedResumeText}
             drillPreset={drillPreset}
+            onInterviewComplete={onInterviewComplete}
           />
         </Suspense>
       </div>
@@ -467,23 +472,13 @@ export default function App() {
     setCurrentUser(null);
   };
 
-  // ── Save a new session record ──
   const saveSessionRecord = (data) => {
-    const record = {
-      id: Date.now(),
-      date: new Date().toISOString(),
-      targetRole: data.targetInfo?.role || data.deltaAnalysis?.targetRole || '',
-      company: data.targetInfo?.company || data.deltaAnalysis?.targetCompany || '',
-      status: 'Analyzed',
-      score: data.deltaAnalysis?.matchPercentage ?? null,
-      missingSkills: data.deltaAnalysis?.missingSkills || [],
-      interviewDone: false
-    };
-    const updated = [record, ...sessions].slice(0, 20);
-    setSessions(updated);
-    try {
-      localStorage.setItem('interview-ai-sessions', JSON.stringify(updated));
-    } catch (_) {}
+    const record = { id:'analysis-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), kind:'analysis', date:new Date().toISOString(), targetRole:data.targetInfo?.role||data.deltaAnalysis?.targetRole||'', company:data.targetInfo?.company||data.deltaAnalysis?.targetCompany||'', status:'Analyzed', score:data.deltaAnalysis?.matchPercentage??null, missingSkills:data.deltaAnalysis?.missingSkills||[], interviewDone:false };
+    setSessions(current=>{const updated=[record,...current].slice(0,50);try{localStorage.setItem('interview-ai-sessions',JSON.stringify(updated))}catch(_){}return updated});
+  };
+  const saveInterviewRecord = (data) => {
+    const record={...data,kind:'interview',status:'Completed',interviewDone:true};
+    setSessions(current=>{if(current.some(s=>s.id===record.id))return current;const updated=[record,...current].slice(0,50);try{localStorage.setItem('interview-ai-sessions',JSON.stringify(updated))}catch(_){}return updated});
   };
 
   // ── Resume upload handler ──
@@ -615,7 +610,7 @@ export default function App() {
       case 'sessions':
         return (
           <SessionsPage
-            sessions={sessions}
+            sessions={sessions.filter(s => s.kind === 'interview' && s.status === 'Completed')}
             onNavigate={handleNavigate}
           />
         );
@@ -636,6 +631,7 @@ export default function App() {
             parseResult={parseResult}
             onNavigate={handleNavigate}
             drillPreset={drillPreset}
+            onInterviewComplete={saveInterviewRecord}
           />
         );
 
@@ -792,6 +788,7 @@ export default function App() {
             onReportGenerated={handleDefenseReportGenerated}
             sessions={sessions}
             onStartTargetedPractice={handleStartTargetedPractice}
+            onInterviewComplete={saveInterviewRecord}
           />
         );
     }
