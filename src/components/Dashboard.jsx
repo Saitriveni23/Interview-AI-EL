@@ -98,175 +98,53 @@ function SkillHeatmap({ onPractice }) {
 }
 
 // ── Readiness Gauge ───────────────────────────────────────────
-function ReadinessGauge({ score = 72 }) {
-  const clamp = Math.max(0, Math.min(100, score));
-  // 180° semicircle: left end = 180°, right end = 0°
-  const angle = 180 - (clamp / 100) * 180; // degrees from bottom-left
-  const r = 70;
-  const cx = 90;
-  const cy = 90;
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  // Arc from 180° to (180 - clamp*1.8)°
-  const startX = cx + r * Math.cos(toRad(180));
-  const startY = cy + r * Math.sin(toRad(180));
-  const endAngleDeg = 180 - (clamp / 100) * 180;
-  const endX = cx + r * Math.cos(toRad(endAngleDeg));
-  const endY = cy + r * Math.sin(toRad(endAngleDeg));
-  const largeArc = clamp > 50 ? 1 : 0;
-
-  // Color interpolation red→green via orange/yellow
-  const colorStop = clamp < 40 ? '#ef4444' : clamp < 65 ? '#f97316' : clamp < 80 ? '#eab308' : '#22c55e';
-
-  const tier = clamp >= 90 ? 'Expert Ready' : clamp >= 75 ? 'Well Prepared' : clamp >= 55 ? 'Getting There' : clamp >= 35 ? 'Needs Practice' : 'Just Starting';
-
-  return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col items-center">
-      <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-        <Award className="w-4 h-4 text-amber-400" />
-        Interview Readiness Score
-      </h3>
-      <svg width="180" height="100" viewBox="0 0 180 100">
-        {/* Background arc */}
-        <path
-          d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
-          fill="none" stroke="#1e293b" strokeWidth="12" strokeLinecap="round"
-        />
-        {/* Colored progress arc */}
-        {clamp > 0 && (
-          <path
-            d={`M ${startX} ${startY} A ${r} ${r} 0 ${largeArc} 1 ${endX} ${endY}`}
-            fill="none" stroke={colorStop} strokeWidth="12" strokeLinecap="round"
-          />
-        )}
-        {/* Score text */}
-        <text x={cx} y={cy - 4} textAnchor="middle" fill="white" fontSize="22" fontWeight="bold">{clamp}%</text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fill="#94a3b8" fontSize="8">{tier}</text>
-      </svg>
-      <div className="flex justify-between w-full mt-1 px-2 text-[9px] text-slate-600">
-        <span>0</span><span>50</span><span>100</span>
-      </div>
-    </div>
-  );
+function ReadinessGauge({ score = null }) {
+  const valid = score !== null && score !== undefined && Number.isFinite(Number(score));
+  const value = valid ? Math.max(0, Math.min(100, Number(score))) : 0;
+  const angle = Math.PI - value / 100 * Math.PI;
+  const x = 90 + 70 * Math.cos(angle), y = 90 - 70 * Math.sin(angle);
+  const tier = value >= 80 ? 'Offer Ready' : value >= 60 ? 'Competitive' : 'Developing';
+  return <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col items-center">
+    <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Award className="w-4 h-4 text-amber-400" />Interview Readiness Score</h3>
+    <svg viewBox="0 0 180 112" className="w-full max-w-[220px] h-auto" role="img" aria-label={valid ? 'Interview readiness ' + value + ' percent' : 'No readiness score yet'}>
+      <path d="M 20 90 A 70 70 0 0 0 160 90" fill="none" stroke="#1e293b" strokeWidth="12" strokeLinecap="round" />
+      {valid && value > 0 && <path d={'M 20 90 A 70 70 0 0 0 ' + x + ' ' + y} fill="none" stroke={value >= 80 ? '#22c55e' : value >= 60 ? '#eab308' : '#f97316'} strokeWidth="12" strokeLinecap="round" />}
+      <text x="90" y="70" textAnchor="middle" fill="white" fontSize="22" fontWeight="bold">{valid ? value + '%' : '—'}</text>
+      <text x="90" y="86" textAnchor="middle" fill="#94a3b8" fontSize="8">{valid ? tier : 'Complete an interview to see your score'}</text>
+      <text x="15" y="108" fill="#64748b" fontSize="8">0</text><text x="155" y="108" fill="#64748b" fontSize="8">100</text>
+    </svg>
+  </div>;
 }
 
-// ── Week-over-Week Line Chart ──────────────────────────────────
-function WeeklyProgressChart({ sessions }) {
-  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  // Build 7-point dataset from sessions or demo data
-  const demo = [
-    { label: 'Mon', overall: 48, comm: 55 },
-    { label: 'Tue', overall: 54, comm: 58 },
-    { label: 'Wed', overall: 61, comm: 63 },
-    { label: 'Thu', overall: 59, comm: 70 },
-    { label: 'Fri', overall: 68, comm: 72 },
-    { label: 'Sat', overall: 73, comm: 75 },
-    { label: 'Sun', overall: 78, comm: 80 },
-  ];
-
-  const chartData = sessions.length >= 2
-    ? sessions.slice(-7).map((s, i) => ({
-        label: DAYS[new Date(s.date).getDay()],
-        overall: s.score ?? 50,
-        comm: Math.round((s.score ?? 50) * 0.9 + 10),
-      }))
-    : demo;
-
-  const W = 320, H = 120, PL = 28, PR = 8, PT = 10, PB = 24;
-  const innerW = W - PL - PR;
-  const innerH = H - PT - PB;
-  const n = chartData.length;
-  const xPos = (i) => PL + (i / (n - 1)) * innerW;
-  const yPos = (v) => PT + innerH - (v / 100) * innerH;
-
-  const toPolyline = (key) =>
-    chartData.map((d, i) => `${xPos(i)},${yPos(d[key])}`).join(' ');
-
-  return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-white flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-indigo-400" />
-          Weekly Progress
-        </h3>
-        <div className="flex items-center gap-3 text-[10px]">
-          <span className="flex items-center gap-1 text-indigo-400"><span className="w-3 h-0.5 bg-indigo-400 rounded inline-block"/>Overall</span>
-          <span className="flex items-center gap-1 text-purple-400"><span className="w-3 h-0.5 bg-purple-400 rounded inline-block"/>Communication</span>
-        </div>
-      </div>
-
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
-        {/* Y-axis grid lines */}
-        {[0, 25, 50, 75, 100].map(v => (
-          <g key={v}>
-            <line x1={PL} x2={W - PR} y1={yPos(v)} y2={yPos(v)} stroke="#1e293b" strokeWidth="1" />
-            <text x={PL - 4} y={yPos(v) + 3} textAnchor="end" fill="#475569" fontSize="7">{v}</text>
-          </g>
-        ))}
-
-        {/* Overall line (indigo) */}
-        <polyline points={toPolyline('overall')} fill="none" stroke="#6366f1" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {/* Communication line (purple) */}
-        <polyline points={toPolyline('comm')} fill="none" stroke="#a855f7" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="4 2" />
-
-        {/* Dots + tooltips */}
-        {chartData.map((d, i) => (
-          <g key={i}>
-            <title>{`${d.label}: Overall ${d.overall}%, Comm ${d.comm}%`}</title>
-            <circle cx={xPos(i)} cy={yPos(d.overall)} r="3.5" fill="#6366f1" stroke="#0f172a" strokeWidth="1.5" />
-            <circle cx={xPos(i)} cy={yPos(d.comm)} r="3.5" fill="#a855f7" stroke="#0f172a" strokeWidth="1.5" />
-            {/* X-axis label */}
-            <text x={xPos(i)} y={H - 4} textAnchor="middle" fill="#64748b" fontSize="7">{d.label}</text>
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
+function WeeklyProgressChart({ sessions = [] }) {
+  const points = [...sessions].filter(s => s.kind === 'interview' && s.status === 'Completed' && s.score != null && Number.isFinite(Number(s.score))).slice(0,7).reverse().map(s => ({ label:new Date(s.date).toLocaleDateString(undefined,{weekday:'short'}), score:Math.max(0,Math.min(100,Number(s.score))) }));
+  return <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+    <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white flex items-center gap-2"><TrendingUp className="w-4 h-4 text-indigo-400" />Interview Progress</h3><span className="text-[10px] text-slate-400">Completed interviews only</span></div>
+    {!points.length ? <div className="h-36 flex items-center justify-center text-center text-xs text-slate-500">Complete an interview to see your progress here.</div> :
+      <svg viewBox="0 0 320 150" className="w-full h-auto" role="img" aria-label="Readiness scores from completed interviews">
+        {[0,25,50,75,100].map(v => { const yy=12+(100-v)*1.05; return <g key={v}><line x1="30" x2="312" y1={yy} y2={yy} stroke="#1e293b"/><text x="25" y={yy+3} textAnchor="end" fill="#64748b" fontSize="8">{v}</text></g>; })}
+        {points.length>1 && <polyline points={points.map((p,n)=>{const xx=34+n/(points.length-1)*274,yy=12+(100-p.score)*1.05;return xx+','+yy}).join(' ')} fill="none" stroke="#6366f1" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>}
+        {points.map((p,n)=>{const xx=points.length===1?171:34+n/(points.length-1)*274,yy=12+(100-p.score)*1.05;return <g key={n}><title>{p.label+': '+p.score+'%'}</title><circle cx={xx} cy={yy} r="4" fill="#6366f1" stroke="#0f172a" strokeWidth="1.5"/><text x={xx} y="137" textAnchor="middle" fill="#94a3b8" fontSize="8">{p.label}</text></g>})}
+      </svg>}
+  </div>;
 }
-
-const DEFAULT_SKILLS = ['System Design', 'Docker', 'AWS', 'TypeScript', 'React'];
-const DEFAULT_LEVELS  = [28, 42, 35, 55, 65];
 
 export default function Dashboard({ onNavigate, parseResult, sessions = [] }) {
-  // Pull gap skills from parsed result or last session
-  const gapSkills =
-    parseResult?.deltaAnalysis?.missingSkills?.slice(0, 5) ||
-    sessions[0]?.missingSkills?.slice(0, 5) ||
-    DEFAULT_SKILLS;
-
-  const skillLevels = gapSkills.map((_, i) => DEFAULT_LEVELS[i] || 20 + i * 10);
-
-  const stats = [
-    {
-      label: 'Total Sessions',
-      value: sessions.length || 0,
-      icon: FileText,
-      textColor: 'text-indigo-400',
-      bgColor: 'bg-indigo-500/10',
-      borderColor: 'border-indigo-500/20'
-    },
-    {
-      label: 'Analyses Done',
-      value: sessions.filter(s => s.status === 'Analyzed').length || 0,
-      icon: BarChart2,
-      textColor: 'text-emerald-400',
-      bgColor: 'bg-emerald-500/10',
-      borderColor: 'border-emerald-500/20'
-    },
-    {
-      label: 'Interviews Done',
-      value: sessions.filter(s => s.interviewDone).length || 0,
-      icon: Award,
-      textColor: 'text-amber-400',
-      bgColor: 'bg-amber-500/10',
-      borderColor: 'border-amber-500/20'
-    },
+  const analyses=sessions.filter(s=>s.kind==='analysis');
+  const interviews=sessions.filter(s=>s.kind==='interview'&&s.status==='Completed');
+  const latest=analyses[0];
+  const gaps=parseResult?.deltaAnalysis?.missingSkills?.length?parseResult.deltaAnalysis.missingSkills.slice(0,5):(latest?.missingSkills||[]).slice(0,5);
+  const latestInterview=interviews.find(s=>s.score!=null&&Number.isFinite(Number(s.score)));
+  const stats=[
+    {label:'Total Sessions',value:analyses.length+interviews.length,icon:FileText,textColor:'text-indigo-400',bgColor:'bg-indigo-500/10',borderColor:'border-indigo-500/20'},
+    {label:'Analyses Done',value:analyses.length,icon:BarChart2,textColor:'text-emerald-400',bgColor:'bg-emerald-500/10',borderColor:'border-emerald-500/20'},
+    {label:'Interviews Done',value:interviews.length,icon:Award,textColor:'text-amber-400',bgColor:'bg-amber-500/10',borderColor:'border-amber-500/20'}
   ];
-
-  const quickActions = [
-    { step: '1', label: 'Upload Resume', desc: 'PDF or paste text', icon: FileText, page: 'upload', color: 'indigo' },
-    { step: '2', label: 'AI Analysis', desc: 'Skill gap detection', icon: BarChart2, page: 'upload', color: 'emerald' },
-    { step: '3', label: 'Practice Interview', desc: 'AI mock session', icon: PlayCircle, page: 'interview', color: 'amber' },
-    { step: '4', label: 'Improve & Grow', desc: 'Curated study plan', icon: TrendingUp, page: 'upload', color: 'purple' },
+  const quickActions=[
+    {step:'1',label:'Upload Resume',desc:'PDF or paste text',icon:FileText,page:'upload',color:'indigo'},
+    {step:'2',label:'AI Analysis',desc:'Skill gap detection',icon:BarChart2,page:'upload',color:'emerald'},
+    {step:'3',label:'Practice Interview',desc:'AI mock session',icon:PlayCircle,page:'interview',color:'amber'},
+    {step:'4',label:'Improve & Grow',desc:'Curated study plan',icon:TrendingUp,page:'upload',color:'purple'}
   ];
 
   const actionColors = {
@@ -299,7 +177,7 @@ export default function Dashboard({ onNavigate, parseResult, sessions = [] }) {
               </p>
             </div>
             <button
-              onClick={() => onNavigate('upload')}
+              onClick={() => onNavigate(parseResult ? 'interview' : 'upload')}
               className="flex items-center gap-2 bg-white text-indigo-700 font-bold px-6 py-3 rounded-xl hover:bg-indigo-50 transition shadow-lg text-sm flex-shrink-0"
             >
               <Plus className="w-4 h-4" />
@@ -310,14 +188,14 @@ export default function Dashboard({ onNavigate, parseResult, sessions = [] }) {
 
         {/* ── Analytics Row: Gauge + Weekly Chart ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <ReadinessGauge score={sessions.length > 0 ? (sessions[0].score ?? 72) : 72} />
+          <ReadinessGauge score={latestInterview?.score ?? null} />
           <div className="lg:col-span-2">
             <WeeklyProgressChart sessions={sessions} />
           </div>
         </div>
 
         {/* ── Skill Heatmap ── */}
-        <SkillHeatmap onPractice={(topic) => onNavigate('interview')} />
+        {/* Topic-level scores are not collected; do not show invented proficiency data. */}
 
         {/* ── Quick Stats ── */}
         <div className="grid grid-cols-3 gap-4">
@@ -351,25 +229,7 @@ export default function Dashboard({ onNavigate, parseResult, sessions = [] }) {
                 View All →
               </button>
             </div>
-            <div className="space-y-4">
-              {gapSkills.map((skill, i) => {
-                const pct = skillLevels[i];
-                return (
-                  <div key={skill}>
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="text-slate-300 font-medium">{skill}</span>
-                      <span className="text-slate-500 font-mono">{pct}%</span>
-                    </div>
-                    <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full transition-all duration-700"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {gaps.length ? <ul className="space-y-3">{gaps.map(skill => <li key={skill} className="flex justify-between border-b border-slate-800 pb-2"><span className="text-slate-300 text-sm">{skill}</span><span className="text-amber-400 text-xs">Gap identified</span></li>)}</ul> : <p className="text-slate-500 text-sm">Upload a resume and run an analysis to see your skill gaps.</p>}
           </div>
 
           {/* Recent Sessions table */}
