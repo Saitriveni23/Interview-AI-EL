@@ -909,51 +909,15 @@ export default function InterviewPanel({
         }
       );
 
-<<<<<<< HEAD
-      const responseText = await response.text();
-
-      let data;
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        console.warn("Backend response was not JSON, falling back to intelligent client evaluation");
-        const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        recordInterviewEvaluation(clientEval);
-        return;
-      }
-
-      // If backend reports Gemini key is not configured or unavailable
-      if (data?.evaluation?.status === "unavailable") {
-        console.info("Gemini API key not configured on host; activating intelligent client evaluation engine.");
-        const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        recordInterviewEvaluation(clientEval);
-        return;
-      }
-
-      if (!response.ok || !data.success || !data.evaluation) {
-        console.warn("Server evaluation unsuccessful, using intelligent client fallback:", data?.error);
-        const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        recordInterviewEvaluation(clientEval);
-        return;
-      }
-
-      recordInterviewEvaluation(data.evaluation);
-
-    } catch (err) {
-      console.warn("Interview evaluation network/server error, using intelligent client fallback:", err);
-      const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-      recordInterviewEvaluation(clientEval);
-=======
       const data = await response.json();
       if (!response.ok || !data.success || data.evaluation?.status !== 'completed') {
         throw new Error(data.evaluation?.message || data.error || 'Evaluation unavailable. No score was generated.');
       }
-      setEvaluation(data.evaluation);
+      recordInterviewEvaluation(data.evaluation);
       try { saveAssessmentReplay(data.evaluation, targetInfo, answers); } catch { setEvaluationError('Evaluation completed, but local replay could not be saved.'); }
     } catch (err) {
       setEvaluation(null);
       setEvaluationError(err.message || 'Evaluation unavailable. No score was generated.');
->>>>>>> adf0143 (Fix Person A and T issues: assessment scoring, session replay, resume defense and dark mode)
     } finally {
       setEvaluating(false);
     }
@@ -1404,32 +1368,6 @@ export default function InterviewPanel({
           {/* GEMINI UNAVAILABLE MESSAGE */}
           {/* ====================================== */}
 
-<<<<<<< HEAD
-          {evaluation?.status === "unavailable" && (
-            <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-6 mb-6">
-              <h3 className="text-lg font-bold text-indigo-300 mb-2">
-                Cloud Gemini API Key Not Configured on Host
-              </h3>
-              <p className="text-slate-300 text-sm mb-4 leading-relaxed">
-                Your interview answers have been securely recorded. Click below to instantly generate your full performance score, rubric feedback, and 3-week study roadmap using our built-in edge evaluation engine.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-                  recordInterviewEvaluation(clientEval);
-                  setEvaluationError("");
-                }}
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Generate Evaluation & Study Plan Now</span>
-              </button>
-            </div>
-          )}
-
-=======
->>>>>>> adf0143 (Fix Person A and T issues: assessment scoring, session replay, resume defense and dark mode)
           {/* ====================================== */}
           {/* FINAL REPORT - ONLY IF COMPLETED */}
           {/* ====================================== */}
