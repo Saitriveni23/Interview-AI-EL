@@ -847,7 +847,8 @@ export default function InterviewPanel({
   targetInfo,
   candidateSkills = [],
   redactedResumeText = "",
-  drillPreset = null
+  drillPreset = null,
+  onInterviewComplete
 }) {
   // Mode selection — null means show mode picker
   const [interviewMode, setInterviewMode] = useState(drillPreset ? 'ai-mock' : null);
@@ -860,7 +861,7 @@ export default function InterviewPanel({
   const [followUpAnswer, setFollowUpAnswer] = useState("");
 
   const [questions, setQuestions] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(drillPreset));
   const [error, setError] = useState("");
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -872,6 +873,8 @@ export default function InterviewPanel({
   const [evaluation, setEvaluation] = useState(null);
   const [evaluating, setEvaluating] = useState(false);
   const [evaluationError, setEvaluationError] = useState("");
+  const interviewRunIdRef = useRef(null);
+  const reportedEvaluationRef = useRef(null);
 
   // Voice AI States
   const [isListening, setIsListening] = useState(false);
@@ -1150,6 +1153,16 @@ export default function InterviewPanel({
   // 10. AI EVALUATION
   // ==========================================
 
+  const recordInterviewEvaluation = (result) => {
+    setEvaluation(result);
+    if (!onInterviewComplete) return;
+    if (!interviewRunIdRef.current) interviewRunIdRef.current='interview-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+    if (reportedEvaluationRef.current===interviewRunIdRef.current) return;
+    reportedEvaluationRef.current=interviewRunIdRef.current;
+    const raw=Number(result?.overallScore), score=Number.isFinite(raw)?Math.max(0,Math.min(100,Math.round(raw<=10?raw*10:raw))):null;
+    onInterviewComplete({id:interviewRunIdRef.current,date:new Date().toISOString(),targetRole:targetInfo?.role||'Software Engineer',company:targetInfo?.company||'',score,questions:answers.map(x=>x.question),answers:answers.map(x=>x.answer),categories:answers.map(x=>x.category),scores:(result?.questionEvaluations||[]).map(x=>{const n=Number(x.score);return Number.isFinite(n)?Math.round(n<=10?n*10:n):null})});
+  };
+
   const handleEvaluate = async () => {
     if (evaluating || !completed) {
       return;
@@ -1181,7 +1194,7 @@ export default function InterviewPanel({
       } catch {
         console.warn("Backend response was not JSON, falling back to intelligent client evaluation");
         const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        setEvaluation(clientEval);
+        recordInterviewEvaluation(clientEval);
         return;
       }
 
@@ -1189,23 +1202,23 @@ export default function InterviewPanel({
       if (data?.evaluation?.status === "unavailable") {
         console.info("Gemini API key not configured on host; activating intelligent client evaluation engine.");
         const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        setEvaluation(clientEval);
+        recordInterviewEvaluation(clientEval);
         return;
       }
 
       if (!response.ok || !data.success || !data.evaluation) {
         console.warn("Server evaluation unsuccessful, using intelligent client fallback:", data?.error);
         const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-        setEvaluation(clientEval);
+        recordInterviewEvaluation(clientEval);
         return;
       }
 
-      setEvaluation(data.evaluation);
+      recordInterviewEvaluation(data.evaluation);
 
     } catch (err) {
       console.warn("Interview evaluation network/server error, using intelligent client fallback:", err);
       const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-      setEvaluation(clientEval);
+      recordInterviewEvaluation(clientEval);
     } finally {
       setEvaluating(false);
     }
@@ -1222,6 +1235,7 @@ export default function InterviewPanel({
   // ==========================================
 
   const restartInterview = () => {
+    interviewRunIdRef.current = null;
     setCurrentQuestion(0);
     setAnswer("");
     setAnswers([]);
@@ -1246,6 +1260,7 @@ export default function InterviewPanel({
         selectedCategory={selectedCategory}
         onSelectCategory={setSelectedCategory}
         onSelectMode={(mode) => {
+          setLoading(true);
           setInterviewMode(mode);
         }}
       />
@@ -1696,7 +1711,7 @@ export default function InterviewPanel({
                 type="button"
                 onClick={() => {
                   const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
-                  setEvaluation(clientEval);
+                  recordInterviewEvaluation(clientEval);
                   setEvaluationError("");
                 }}
                 className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer"
