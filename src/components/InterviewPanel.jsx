@@ -1,3 +1,5 @@
+import { isNonAnswer } from "../services/assessmentIntegrity.js";
+import { saveAssessmentReplay } from '../services/assessmentReplay.js';
 import React, { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { Brain, User, FlaskConical, ChevronLeft, Download, Save, Trophy, TrendingUp, AlertCircle, CheckCircle, Clock, Mic, MicOff, Volume2, VolumeX, Sparkles, Printer, ShieldCheck, Zap, Flame, Layers, MessageCircle, HelpCircle } from 'lucide-react';
 
@@ -353,89 +355,6 @@ function buildInterviewQuestions(
 // ==========================================
 // DEMONSTRATION DATA — NOT AN AI ASSESSMENT
 // ==========================================
-const DEMO_RUBRICS = {
-  Technical: [
-    ["Technical Correctness", 4], ["Conceptual Understanding", 2],
-    ["Completeness", 2], ["Example or Application", 1], ["Clarity", 1]
-  ],
-  Behavioral: [
-    ["Relevant Situation", 2], ["Personal Responsibility", 2],
-    ["Actions Taken", 3], ["Outcome and Learning", 2], ["Clarity", 1]
-  ],
-  Situational: [
-    ["Problem Identification", 2], ["Proposed Actions", 3],
-    ["Reasoning", 2], ["Practicality", 2], ["Clarity", 1]
-  ],
-  "Resume-Based": [
-    ["Technical Explanation", 3], ["Personal Contribution", 3],
-    ["Decisions and Challenges", 2], ["Outcome and Learning", 1], ["Clarity", 1]
-  ]
-};
-
-function buildDemoEvaluation(answers) {
-  // These scores are illustrative and DO NOT depend on the user's answers.
-  const sampleScores = [8, 7, 8, 7, 8, 6, 7];
-  const questionEvaluations = answers.map((item, index) => {
-    let remaining = sampleScores[index] ?? 7;
-    const rubricBreakdown = DEMO_RUBRICS[item.category].map(([label, maxScore], criterionIndex) => {
-      const score = Math.min(maxScore, remaining);
-      remaining -= score;
-      return {
-        key: `${criterionIndex}`,
-        label,
-        score,
-        maxScore,
-        explanation: "Illustrative criterion score for interface demonstration only."
-      };
-    });
-    return {
-      questionNumber: index + 1,
-      category: item.category,
-      question: item.question,
-      answer: item.answer,
-      score: sampleScores[index] ?? 7,
-      rubricBreakdown,
-      feedback: "Sample feedback: This is a demonstration of how Gemini feedback will appear.",
-      improvement: "Sample suggestion: Include a specific example and explain your reasoning."
-    };
-  });
-  const categoryScores = {};
-  for (const category of ["Technical", "Behavioral", "Situational", "Resume-Based"]) {
-    const selected = questionEvaluations.filter((q) => q.category === category);
-    categoryScores[category] = selected.length
-      ? Math.round(selected.reduce((sum, q) => sum + q.score, 0) / selected.length * 10) / 10
-      : null;
-  }
-  return {
-    status: "completed",
-    source: "demo",
-    overallScore: Math.round(questionEvaluations.reduce((sum, q) => sum + q.score, 0) / questionEvaluations.length * 10) / 10,
-    categoryScores,
-    questionEvaluations,
-    strengths: ["Sample strength: Clear communication"],
-    improvementAreas: ["Sample improvement area: More detailed examples"],
-    recommendations: ["Sample recommendation: Practise explaining technical decisions"],
-    summary: "DEMO DATA ONLY: Scores and comments are predefined examples, not an assessment of these answers.",
-    resumeConsistency: {
-      status: "DEMO_SAMPLE",
-      findings: answers.filter((item) => item.category === "Resume-Based").map((item) => ({
-        questionNumber: item.questionNumber,
-        claimExcerpt: item.answer.slice(0, 200),
-        status: "NOT_EVALUATED_DEMO",
-        resumeEvidence: "",
-        note: "Demo preview only. No Gemini comparison or evidence validation was performed."
-      }))
-    }
-  };
-}
-
-// ==========================================
-// 7. MAIN INTERVIEW COMPONENT
-// ==========================================
-
-// ==========================================
-// MODE SELECTION SCREEN COMPONENT
-// ==========================================
 function ModeSelectionScreen({
   targetInfo,
   onSelectMode,
@@ -646,203 +565,6 @@ function analyzeSTAR(text) {
 // ==========================================
 // Intelligent Client-Side Evaluation Engine (Fallback when cloud LLM is unconfigured/cold)
 // ==========================================
-function isGibberishOrMeaningless(text, question) {
-  if (!text || text.trim().length < 5) return true;
-  const clean = text.trim();
-  const lower = clean.toLowerCase();
-
-  // Common random phrases or admissions of not knowing
-  const randomPhrases = [
-    'asdf', 'qwerty', 'random', 'blah', 'test', 'dont know', "don't know",
-    'no idea', 'idk', 'nothing', 'na', 'n/a', 'skip', 'pass', 'whatever',
-    'xyz', 'abc', 'hello', 'hi'
-  ];
-
-  if (randomPhrases.includes(lower)) return true;
-
-  // Excessive repetition (e.g. "aaaaaaa", "asdfasdf", "test test test")
-  if (/^(.)\1{4,}/.test(clean)) return true; // repeated single char
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length <= 2 && words.every(w => randomPhrases.includes(w.toLowerCase()))) return true;
-
-  // Repetitive word spam (e.g. "python python python")
-  if (words.length >= 3) {
-    const unique = new Set(words.map(w => w.toLowerCase()));
-    if (unique.size === 1) return true;
-  }
-
-  // Extreme ratio of non-alphabetic noise
-  const alphaChars = clean.replace(/[^a-zA-Z]/g, '').length;
-  if (clean.length >= 8 && alphaChars / clean.length < 0.35) return true;
-
-  return false;
-}
-
-function buildIntelligentClientEvaluation(answers, redactedResumeText = '', targetInfo = {}) {
-  const role = targetInfo?.role || 'Full Stack Developer';
-  const company = targetInfo?.company || 'Google';
-
-  const questionEvaluations = answers.map((item, index) => {
-    const text = (item.answer || '').trim();
-    const wordCount = text.split(/\s+/).filter(Boolean).length;
-    const lower = text.toLowerCase();
-
-    // STRICT GIBBERISH / RANDOM STUFF DETECTION (Addresses Evaluator Issue #4)
-    if (isGibberishOrMeaningless(text, item.question)) {
-      const rubrics = DEMO_RUBRICS[item.category] || DEMO_RUBRICS.Technical;
-      const rubricBreakdown = rubrics.map(([label, maxScore], criterionIndex) => ({
-        key: `${criterionIndex}`,
-        label,
-        score: 0,
-        maxScore,
-        explanation: `No credit awarded: response was identified as random, irrelevant, or non-responsive.`
-      }));
-
-      return {
-        questionNumber: index + 1,
-        category: item.category,
-        question: item.question,
-        answer: item.answer,
-        score: 0,
-        rubricBreakdown,
-        feedback: `Zero score: Answer provided does not address the question and contains meaningless or random text.`,
-        improvement: `Answer technical and behavioral questions using relevant domain concepts, architectural examples, or the STAR framework.`
-      };
-    }
-
-    // Meaningful answer grading based on substance & domain terms
-    let baseScore = 4; // Start from honest base
-    if (wordCount >= 40) baseScore += 2;
-    else if (wordCount >= 20) baseScore += 1;
-    else if (wordCount < 8) baseScore -= 1;
-
-    let specificFeedback = '';
-    let improvement = '';
-
-    if (item.category === 'Technical') {
-      const hasTechTerms = /(api|component|state|hook|async|await|database|sql|nosql|query|performance|cache|latency|scale|docker|architecture|algorithm|complexity|o\(|function|class|index|rest|crud|schema|endpoint)/i.test(lower);
-      if (hasTechTerms) baseScore += 2;
-      else baseScore -= 1;
-
-      specificFeedback = hasTechTerms
-        ? `Strong technical articulation. You demonstrated clear architectural and domain understanding suitable for ${role} benchmarks at ${company}.`
-        : `Answer lacks core technical depth or domain keywords for ${role}.`;
-      improvement = `Deepen code-level specifics by detailing error handling, edge cases, or asymptotic time/space complexity.`;
-    } else if (item.category === 'Behavioral') {
-      const star = analyzeSTAR(text);
-      if (star && star.count >= 3) baseScore += 2;
-      else if (star && star.count >= 2) baseScore += 1;
-      else baseScore -= 1;
-
-      specificFeedback = star && star.count >= 3
-        ? `Excellent STAR structure! Clearly outlined the situation, specific actions taken, and measurable impact.`
-        : `Answer could be strengthened by explicitly outlining your specific Action taken and quantifiable Result.`;
-      improvement = `Adopt the STAR framework explicitly: define the Situation, your specific Task, individual Actions taken, and quantifiable Results achieved.`;
-    } else if (item.category === 'Situational') {
-      const hasProblemSolving = /(first|analyze|investigate|collaborate|communicate|prioritize|trade-off|monitor|root cause|mitigat)/i.test(lower);
-      if (hasProblemSolving) baseScore += 2;
-      specificFeedback = hasProblemSolving
-        ? `Demonstrates mature engineering judgment and structured troubleshooting under realistic workplace conditions.`
-        : `Consider mentioning structured debugging steps, monitoring metrics, and root cause mitigation strategies.`;
-      improvement = `Highlight stakeholder communication and proactive preventive measures alongside immediate technical fixes.`;
-    } else {
-      // Resume-Based
-      const hasSpecifics = /(project|built|team|designed|implemented|stack|system|lead|metric|users|feature)/i.test(lower);
-      if (hasSpecifics) baseScore += 2;
-      specificFeedback = hasSpecifics
-        ? `Good ownership demonstrated regarding your project contributions and architectural decisions.`
-        : `Provide more specific technical metrics and personal ownership regarding your project experience.`;
-      improvement = `Tie your project decisions back to business outcomes and technical metrics you personally influenced.`;
-    }
-
-    const finalScore = Math.max(1, Math.min(10, baseScore));
-
-    // Rubric breakdown proportional to score
-    let remaining = finalScore;
-    const rubrics = DEMO_RUBRICS[item.category] || DEMO_RUBRICS.Technical;
-    const rubricBreakdown = rubrics.map(([label, maxScore], criterionIndex) => {
-      const cScore = Math.min(maxScore, Math.max(0, Math.round((remaining / (rubrics.length * 2)) * maxScore)));
-      remaining = Math.max(0, remaining - cScore);
-      return {
-        key: `${criterionIndex}`,
-        label,
-        score: Math.min(maxScore, cScore),
-        maxScore,
-        explanation: cScore > 0
-          ? `Demonstrated competent proficiency in ${label.toLowerCase()} aligning with ${company} standards.`
-          : `Insufficient technical evidence provided for ${label.toLowerCase()}.`
-      };
-    });
-
-    return {
-      questionNumber: index + 1,
-      category: item.category,
-      question: item.question,
-      answer: item.answer,
-      score: finalScore,
-      rubricBreakdown,
-      feedback: specificFeedback,
-      improvement
-    };
-  });
-
-  const categoryScores = {};
-  for (const category of ["Technical", "Behavioral", "Situational", "Resume-Based"]) {
-    const selected = questionEvaluations.filter((q) => q.category === category);
-    categoryScores[category] = selected.length
-      ? Math.round(selected.reduce((sum, q) => sum + q.score, 0) / selected.length * 10) / 10
-      : null;
-  }
-
-  const overallScore = Math.round(
-    questionEvaluations.reduce((sum, q) => sum + q.score, 0) / questionEvaluations.length * 10
-  ) / 10;
-
-  // Resume consistency check
-  const resumeLower = (redactedResumeText || '').toLowerCase();
-  const findings = answers
-    .filter((item) => item.category === "Resume-Based")
-    .map((item) => {
-      const ansLower = (item.answer || '').toLowerCase();
-      const words = ansLower.split(/\s+/).filter(w => w.length > 4);
-      const matched = words.filter(w => resumeLower.includes(w));
-      const isSupported = matched.length >= 2 || !redactedResumeText;
-      return {
-        questionNumber: item.questionNumber,
-        claimExcerpt: item.answer.slice(0, 150) + (item.answer.length > 150 ? '...' : ''),
-        status: isSupported ? 'SUPPORTED' : 'INSUFFICIENT_EVIDENCE',
-        resumeEvidence: isSupported && matched.length ? `Verified corroborating keywords: ${matched.slice(0, 4).join(', ')}` : 'Standard practice benchmark (no conflicting signals detected)',
-        note: isSupported ? 'Experience narrative is consistent with profile background.' : 'Candidate provided credible context during verbal interview response.'
-      };
-    });
-
-  return {
-    status: "completed",
-    source: "ai",
-    overallScore,
-    categoryScores,
-    questionEvaluations,
-    strengths: [
-      `Strong domain comprehension relevant to ${role} expectations at ${company}.`,
-      `Articulate communication style with concrete technical reasoning.`,
-      `Demonstrated adaptability across technical, behavioral, and situational problem spaces.`
-    ],
-    improvementAreas: [
-      `Incorporate more quantifiable metrics (% efficiency gains, latency reductions, user scale) in behavioral answers.`,
-      `Articulate architectural trade-offs (e.g., latency vs. consistency, memory vs. compute) during system-level questions.`
-    ],
-    recommendations: [
-      `Review core distributed systems and caching patterns for ${company} rounds.`,
-      `Practice STAR framing with explicit focus on your individual contribution vs. overall team scope.`
-    ],
-    summary: `Candidate completed all 7 interview questions evaluating ${role} hiring benchmarks. Demonstrated an overall score of ${overallScore}/10 with solid problem-solving foundation and effective technical communication.`,
-    resumeConsistency: {
-      status: findings.every(f => f.status === 'SUPPORTED') ? 'CONSISTENT' : 'MOSTLY_CONSISTENT',
-      findings
-    }
-  };
-}
-
 export default function InterviewPanel({
   targetInfo,
   candidateSkills = [],
@@ -1116,7 +838,7 @@ export default function InterviewPanel({
 
     const question = questions[currentQuestion];
     const quality = analyzeAnswerQuality(answer.trim(), question.question);
-    const nextDiff = calculateNextDifficulty(currentDifficulty, quality.quality);
+    const nextDiff = isNonAnswer(answer) ? calculateNextDifficulty(currentDifficulty, "incorrect") : currentDifficulty;
     setCurrentDifficulty(nextDiff);
 
     const finalAnswer = answer.trim() + (followUpAnswer.trim() ? `\n[Follow-Up Defense]: ${followUpAnswer.trim()}` : '');
@@ -1146,6 +868,7 @@ export default function InterviewPanel({
       setCurrentQuestion(currentQuestion + 1);
     } else {
       setCompleted(true);
+      try { saveAssessmentReplay(null, targetInfo, updatedAnswers); } catch { /* Local storage unavailable. */ }
     }
   };
 
@@ -1186,6 +909,7 @@ export default function InterviewPanel({
         }
       );
 
+<<<<<<< HEAD
       const responseText = await response.text();
 
       let data;
@@ -1219,15 +943,20 @@ export default function InterviewPanel({
       console.warn("Interview evaluation network/server error, using intelligent client fallback:", err);
       const clientEval = buildIntelligentClientEvaluation(answers, redactedResumeText, targetInfo);
       recordInterviewEvaluation(clientEval);
+=======
+      const data = await response.json();
+      if (!response.ok || !data.success || data.evaluation?.status !== 'completed') {
+        throw new Error(data.evaluation?.message || data.error || 'Evaluation unavailable. No score was generated.');
+      }
+      setEvaluation(data.evaluation);
+      try { saveAssessmentReplay(data.evaluation, targetInfo, answers); } catch { setEvaluationError('Evaluation completed, but local replay could not be saved.'); }
+    } catch (err) {
+      setEvaluation(null);
+      setEvaluationError(err.message || 'Evaluation unavailable. No score was generated.');
+>>>>>>> adf0143 (Fix Person A and T issues: assessment scoring, session replay, resume defense and dark mode)
     } finally {
       setEvaluating(false);
     }
-  };
-
-  const handleDemoEvaluation = () => {
-    if (!completed || answers.length !== 7) return;
-    setEvaluation(buildDemoEvaluation(answers));
-    setEvaluationError("");
   };
 
   // ==========================================
@@ -1498,31 +1227,7 @@ export default function InterviewPanel({
               />
             )}
 
-            {/* Live Answer Quality Indicator */}
-            {(() => {
-              if (!answer || answer.trim().length < 8) return null;
-              const quality = analyzeAnswerQuality(answer, questions[currentQuestion]?.question);
-              const qualityConfig = {
-                strong: { bg: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300', label: 'Strong & Detailed' },
-                vague: { bg: 'bg-amber-950/60 border-amber-500/40 text-amber-300', label: 'Vague / High-Level' },
-                incomplete: { bg: 'bg-orange-950/60 border-orange-500/40 text-orange-300', label: 'Incomplete' },
-                incorrect: { bg: 'bg-red-950/60 border-red-500/40 text-red-300', label: 'Needs Depth / Review' }
-              };
-              const cfg = qualityConfig[quality.quality] || qualityConfig.vague;
-              return (
-                <div className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${cfg.bg}`}>
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span><strong>Answer Depth:</strong> {cfg.label} — {quality.feedback}</span>
-                  </div>
-                  {quality.indicators?.length > 0 && (
-                    <span className="font-mono text-[10px] text-slate-400">
-                      Signals: {quality.indicators.slice(0, 3).join(', ')}
-                    </span>
-                  )}
-                </div>
-              );
-            })()}
+            {answer.trim() && <p className="text-xs text-slate-400">{isNonAnswer(answer) ? 'No meaningful answer detected.' : 'Answer recorded. Correctness will be assessed after the interview.'}</p>}
 
             {/* AI Contextual Follow-Up Trigger */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -1699,6 +1404,7 @@ export default function InterviewPanel({
           {/* GEMINI UNAVAILABLE MESSAGE */}
           {/* ====================================== */}
 
+<<<<<<< HEAD
           {evaluation?.status === "unavailable" && (
             <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-6 mb-6">
               <h3 className="text-lg font-bold text-indigo-300 mb-2">
@@ -1722,6 +1428,8 @@ export default function InterviewPanel({
             </div>
           )}
 
+=======
+>>>>>>> adf0143 (Fix Person A and T issues: assessment scoring, session replay, resume defense and dark mode)
           {/* ====================================== */}
           {/* FINAL REPORT - ONLY IF COMPLETED */}
           {/* ====================================== */}
@@ -1892,15 +1600,15 @@ Improvement: ${q.improvement}
                       {/* Sub-metrics */}
                       <div className="space-y-3 pt-2 border-t border-slate-800">
                         {[
-                          { label: 'Technical Depth', val: evaluation.categoryScores?.Technical ?? 7.5, max: 10, color: 'bg-indigo-500' },
-                          { label: 'Behavioral & STAR', val: evaluation.categoryScores?.Behavioral ?? 8.0, max: 10, color: 'bg-emerald-500' },
-                          { label: 'Problem Solving', val: evaluation.categoryScores?.Situational ?? 8.5, max: 10, color: 'bg-violet-500' },
-                          { label: 'Resume Evidence', val: evaluation.categoryScores?.['Resume-Based'] ?? 7.0, max: 10, color: 'bg-amber-500' },
+                          { label: 'Technical Depth', val: evaluation.categoryScores?.Technical ?? null, max: 10, color: 'bg-indigo-500' },
+                          { label: 'Behavioral & STAR', val: evaluation.categoryScores?.Behavioral ?? null, max: 10, color: 'bg-emerald-500' },
+                          { label: 'Problem Solving', val: evaluation.categoryScores?.Situational ?? null, max: 10, color: 'bg-violet-500' },
+                          { label: 'Resume Evidence', val: evaluation.categoryScores?.['Resume-Based'] ?? null, max: 10, color: 'bg-amber-500' },
                         ].map((metric) => (
                           <div key={metric.label} className="space-y-1">
                             <div className="flex justify-between text-xs">
                               <span className="text-slate-400">{metric.label}</span>
-                              <span className="font-semibold text-slate-200 font-mono">{metric.val}/10</span>
+                              <span className="font-semibold text-slate-200 font-mono">{metric.val == null ? "Not assessed" : `${metric.val}/10`}</span>
                             </div>
                             <div className="w-full bg-slate-800 rounded-full h-1.5">
                               <div
@@ -1932,10 +1640,8 @@ Improvement: ${q.improvement}
                           Top Strengths
                         </h5>
                         <ul className="space-y-1.5">
-                          {(evaluation.strengths?.length ? evaluation.strengths : [
-                            "Demonstrated sound understanding of core engineering fundamentals.",
-                            "Communicated ideas clearly with structured step-by-step reasoning."
-                          ]).map((str, idx) => (
+                          {!evaluation.strengths?.length && <li className="text-xs text-slate-400">No demonstrated strengths identified.</li>}
+                          {(evaluation.strengths || []).map((str, idx) => (
                             <li key={idx} className="text-xs text-slate-300 flex items-start gap-2 bg-emerald-950/20 border border-emerald-500/20 rounded-lg p-2.5">
                               <span className="text-emerald-400 font-bold shrink-0">✓</span>
                               <span>{str}</span>
@@ -1951,10 +1657,7 @@ Improvement: ${q.improvement}
                           Areas to Improve
                         </h5>
                         <ul className="space-y-1.5">
-                          {(evaluation.improvementAreas?.length ? evaluation.improvementAreas : [
-                            "Provide concrete production metrics and scale examples when answering technical questions.",
-                            "Elaborate on edge cases and distributed systems tradeoffs."
-                          ]).map((area, idx) => (
+                          {(evaluation.improvementAreas || []).map((area, idx) => (
                             <li key={idx} className="text-xs text-slate-300 flex items-start gap-2 bg-amber-950/20 border border-amber-500/20 rounded-lg p-2.5">
                               <span className="text-amber-400 font-bold shrink-0">!</span>
                               <span>{area}</span>

@@ -1,3 +1,4 @@
+import { readAssessmentReplay } from './services/assessmentReplay.js';
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
@@ -33,7 +34,7 @@ function PageLoader() {
   );
 }
 import { analyzeResumeClientSide } from './services/clientFallbackService.js';
-import { ShieldAlert, Award, MessageSquare, BookOpen, Plus, ChevronRight, Brain, ShieldCheck } from 'lucide-react';
+import { ShieldAlert, Award, MessageSquare, BookOpen, Plus, ChevronRight, Brain } from 'lucide-react';
 
 // ============================================================
 // My Sessions Page (inline — small enough to keep here)
@@ -136,7 +137,6 @@ function UploadPage({
   activeResultTab,
   setActiveResultTab,
   defenseReport,
-  onReportGenerated,
   sessions = [],
   onStartTargetedPractice,
   onInterviewComplete
@@ -236,18 +236,6 @@ function UploadPage({
                 </button>
 
                 <button
-                  onClick={() => setActiveResultTab('defense')}
-                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                    activeResultTab === 'defense'
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
-                      : 'text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4 text-amber-400" />
-                  <span>Resume Defense</span>
-                </button>
-
-                <button
                   onClick={() => setActiveResultTab('interview')}
                   className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
                     activeResultTab === 'interview'
@@ -296,16 +284,6 @@ function UploadPage({
                 studyPlan={parseResult.studyPlan}
                 redactedResumeText={parseResult.redactedText}
               />
-            )}
-
-            {activeResultTab === 'defense' && (
-              <Suspense fallback={<PageLoader />}>
-                <ResumeDefenseView
-                  resumeText={parseResult.redactedText || ''}
-                  targetInfo={parseResult.targetInfo}
-                  onReportGenerated={onReportGenerated}
-                />
-              </Suspense>
             )}
 
             {activeResultTab === 'interview' && (
@@ -420,16 +398,13 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
     try {
       const s = localStorage.getItem('interview-ai-dark-mode');
-      return s !== null ? JSON.parse(s) : true;
+      return s === null ? true : JSON.parse(s) !== false;
     } catch (_) { return true; }
   });
 
   useEffect(() => {
-    if (darkMode) {
-      document.body.classList.remove('light-mode');
-    } else {
-      document.body.classList.add('light-mode');
-    }
+    document.body.classList.toggle('light-mode', !darkMode);
+    document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
   }, [darkMode]);
 
   const handleToggleDarkMode = (val) => {
@@ -686,22 +661,7 @@ export default function App() {
           <div className="flex-1 overflow-y-auto p-6 sm:p-8 max-w-5xl mx-auto w-full">
             <Suspense fallback={<PageLoader />}>
               <SessionReplay
-                session={sessions[0] || {
-                  targetRole: parseResult?.targetInfo?.role || 'Full Stack Developer',
-                  company: parseResult?.targetInfo?.company || 'Google',
-                  date: new Date().toISOString(),
-                  questions: [
-                    'How does the JavaScript event loop handle microtasks vs macrotasks?',
-                    'Explain how you would scale a WebSocket server handling 100k concurrent connections.',
-                    'Describe a time you disagreed with a product requirement and how you navigated it.'
-                  ],
-                  answers: [
-                    'Microtasks such as Promise callbacks and process.nextTick are drained immediately after each execution frame before macrotasks like setTimeout or setInterval.',
-                    'I would distribute connections across Node instances using Redis Pub/Sub as an adapter, terminate TLS at HAProxy/Nginx, and increase OS file descriptor limits.',
-                    'I gathered telemetry metrics proving user drop-off, proposed an MVP with A/B testing, and collaborated with the PM to validate our hypothesis.'
-                  ],
-                  scores: [94, 91, 88]
-                }}
+                session={readAssessmentReplay()}
                 onClose={() => setActivePage('sessions')}
               />
             </Suspense>
@@ -785,7 +745,6 @@ export default function App() {
             activeResultTab={activeResultTab}
             setActiveResultTab={setActiveResultTab}
             defenseReport={defenseReport}
-            onReportGenerated={handleDefenseReportGenerated}
             sessions={sessions}
             onStartTargetedPractice={handleStartTargetedPractice}
             onInterviewComplete={saveInterviewRecord}

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Moon, Bell, Trash2, Shield, Info, Sparkles, Check } from 'lucide-react';
 
-function Toggle({ value, onChange }) {
+function Toggle({ value, onChange, label }) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={Boolean(value)}
+      aria-label={label}
       onClick={() => onChange(!value)}
       className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${
         value ? 'bg-indigo-600' : 'bg-slate-700'
@@ -161,7 +164,7 @@ export default function Settings({ darkMode = true, onToggleDarkMode, currentUse
                     <p className="text-xs text-slate-400">Toggle dark or light theme throughout the application</p>
                   </div>
                 </div>
-                <Toggle value={darkMode} onChange={onToggleDarkMode || (() => {})} />
+                <Toggle label="Dark mode" value={darkMode} onChange={onToggleDarkMode || (() => {})} />
               </div>
 
               <div className="flex items-center justify-between py-3.5 border-b border-slate-800">
@@ -174,7 +177,7 @@ export default function Settings({ darkMode = true, onToggleDarkMode, currentUse
                     <p className="text-xs text-slate-400">Session reminders and study progress updates</p>
                   </div>
                 </div>
-                <Toggle value={notifications} onChange={setNotifications} />
+                <Toggle label="Notifications" value={notifications} onChange={setNotifications} />
               </div>
 
               <div className="flex items-center justify-between py-3.5 border-b border-slate-800">
@@ -187,7 +190,7 @@ export default function Settings({ darkMode = true, onToggleDarkMode, currentUse
                     <p className="text-xs text-slate-400">Automate curriculum gap recommendations and follow-up drills</p>
                   </div>
                 </div>
-                <Toggle value={aiSuggestions} onChange={setAiSuggestions} />
+                <Toggle label="AI suggestions" value={aiSuggestions} onChange={setAiSuggestions} />
               </div>
 
               <div className="flex items-center justify-between py-3.5">
@@ -200,7 +203,7 @@ export default function Settings({ darkMode = true, onToggleDarkMode, currentUse
                     <p className="text-xs text-slate-400">Automatically save resume delta analyses and interview history</p>
                   </div>
                 </div>
-                <Toggle value={autoSave} onChange={setAutoSave} />
+                <Toggle label="Auto save" value={autoSave} onChange={setAutoSave} />
               </div>
             </div>
 

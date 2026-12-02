@@ -98,6 +98,7 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
   const [selectedQuestion, setSelectedQuestion] = useState(FAANG_TRACKS[0].questions[0]);
   const [candidateAnswer, setCandidateAnswer] = useState('');
   const [evaluation, setEvaluation] = useState(null);
+  const [evaluating, setEvaluating] = useState(false);
 
   const handleSelectTrack = (track) => {
     setSelectedTrack(track);
@@ -106,44 +107,16 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
     setEvaluation(null);
   };
 
-  const handleEvaluate = () => {
-    if (!candidateAnswer.trim()) return;
-
-    const lower = candidateAnswer.toLowerCase();
-    const hasMetric = /\b\d+[\d,.]*\s*(%|users|ms|seconds|dollars|\$|k|m)\b/i.test(lower);
-    const hasOwnership = /\b(i led|i decided|i built|i analyzed|my responsibility|i proposed)\b/i.test(lower);
-    const hasResult = /\b(result|outcome|improved|reduced|decreased|saved|delivered)\b/i.test(lower);
-
-    let score = 75;
-    const detectedLPs = [];
-
-    if (hasOwnership) {
-      score += 10;
-      detectedLPs.push('Ownership');
-    }
-    if (hasMetric) {
-      score += 10;
-      detectedLPs.push('Dive Deep (Quantified Metrics)');
-    }
-    if (hasResult) {
-      score += 5;
-      detectedLPs.push('Deliver Results');
-    }
-
-    if (selectedTrack.id === 'amazon' && lower.includes('customer')) {
-      detectedLPs.push('Customer Obsession');
-    }
-    if (selectedTrack.id === 'google' && (lower.includes('scale') || lower.includes('learned') || lower.includes('mistake'))) {
-      detectedLPs.push('Intellectual Humility & Scale');
-    }
-
-    setEvaluation({
-      score: Math.min(98, score),
-      detectedLPs: detectedLPs.length > 0 ? detectedLPs : ['General Competency'],
-      feedback: hasMetric
-        ? 'Strong response with quantified impact. Interviewer will appreciate the concrete data.'
-        : 'Good narrative structure, but Amazon & Google bar raisers demand quantifiable metrics (% improvement, latency reduction, scale).'
-    });
+  const handleEvaluate = async () => {
+    if (!candidateAnswer.trim() || evaluating) return;
+    setEvaluating(true); setEvaluation(null);
+    try {
+      const response = await fetch('/api/resume/evaluate-answer-llm', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question: selectedQuestion.q, answer:candidateAnswer, category: /^(tell|describe|give an example)/i.test(selectedQuestion.q) ? 'Behavioral' : 'Technical', difficulty:'Advanced'})});
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error('Evaluation unavailable');
+      setEvaluation({...data.evaluation, detectedLPs: data.evaluation.strengths || []});
+    } catch { setEvaluation({score:null, detectedLPs:[], feedback:'Evaluation unavailable. No score generated.'}); }
+    finally { setEvaluating(false); }
   };
 
   return (
@@ -171,7 +144,7 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
             return (
               <div
                 key={track.id}
-                onClick={() => handleSelectTrack(track)}
+                disabled={evaluating} onClick={() => handleSelectTrack(track)}
                 className={`p-5 rounded-2xl border transition cursor-pointer space-y-2.5 relative ${
                   isSelected
                     ? `${track.accent} ring-2 ring-indigo-500/40 shadow-xl`
@@ -215,7 +188,7 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
               {selectedTrack.questions.map((item, idx) => (
                 <button
                   key={idx}
-                  onClick={() => { setSelectedQuestion(item); setCandidateAnswer(''); setEvaluation(null); }}
+                  disabled={evaluating} onClick={() => { setSelectedQuestion(item); setCandidateAnswer(''); setEvaluation(null); }}
                   className={`p-4 rounded-xl border text-left text-xs transition space-y-1.5 ${
                     selectedQuestion.q === item.q
                       ? 'bg-indigo-950/60 border-indigo-500 text-white shadow-lg'
@@ -245,7 +218,7 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
 
             <textarea
               value={candidateAnswer}
-              onChange={(e) => setCandidateAnswer(e.target.value)}
+              disabled={evaluating} onChange={(e) => { setCandidateAnswer(e.target.value); setEvaluation(null); }}
               placeholder="Structure your answer using STAR: At Company X, we faced a high-severity outage where P99 latency spiked to 2.4s (Situation). I was tasked with restoring SLA within 30 minutes (Task). I initiated a thread dump, discovered deadlocks in our connection pool, and deployed a connection queue throttle (Action). This reduced latency back to 140ms and prevented cascading failures across 4 downstream services (Result)..."
               rows={6}
               className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl p-3 text-xs text-slate-200 focus:outline-none transition leading-relaxed font-sans"
@@ -257,11 +230,11 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
               </span>
               <button
                 onClick={handleEvaluate}
-                disabled={!candidateAnswer.trim()}
+                disabled={!candidateAnswer.trim() || evaluating}
                 className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-indigo-600 hover:from-amber-500 hover:to-indigo-500 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition shadow-lg flex items-center gap-2"
               >
                 <Sparkles className="w-4 h-4" />
-                Score Against {selectedTrack.name} Rubric
+                {evaluating ? "Evaluating…" : "Evaluate practice answer"}
               </button>
             </div>
 
@@ -272,19 +245,20 @@ export default function FAANGCompanyPacks({ onStartInterview }) {
                   <div className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-emerald-400" />
                     <span className="text-xs font-bold text-white uppercase tracking-wider">
-                      Bar Raiser Score: <span className="font-mono text-emerald-400 text-sm">{evaluation.score}%</span>
+                      Bar Raiser Score: <span className="font-mono text-emerald-400 text-sm">{evaluation.score == null ? "Not evaluated" : `${evaluation.score}%`}</span>
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-400">
-                    {evaluation.score >= 85 ? 'Passed Bar Raiser Standard' : 'Borderline / Needs Metric Rigor'}
+                    Practice assessment — not an official hiring decision
                   </span>
                 </div>
 
                 <div className="space-y-1">
                   <span className="text-[10px] text-slate-500 font-semibold uppercase block">
-                    Demonstrated Leadership Principles / Values:
+                    Evidence-backed strengths:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
+                    {!evaluation.detectedLPs.length && <span className="text-xs text-slate-400">No demonstrated strengths.</span>}
                     {evaluation.detectedLPs.map((lp, i) => (
                       <span key={i} className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-mono">
                         ✓ {lp}

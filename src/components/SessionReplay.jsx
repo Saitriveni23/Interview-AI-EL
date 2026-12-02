@@ -4,50 +4,9 @@ import {
   Filter, Star, CheckCircle, AlertTriangle, Info
 } from 'lucide-react';
 
-// ── Demo data generator ────────────────────────────────────────
-function demoSession() {
-  const questions = [
-    { text: 'Explain the virtual DOM in React and why it matters.', category: 'Technical' },
-    { text: 'Tell me about a time you led a team through a difficult project.', category: 'Behavioral' },
-    { text: 'Design a URL shortening service like bit.ly.', category: 'Technical' },
-    { text: 'What is your greatest weakness and how do you address it?', category: 'HR' },
-    { text: 'Explain the difference between SQL and NoSQL databases.', category: 'Technical' },
-    { text: 'How do you handle conflict with a coworker?', category: 'Behavioral' },
-    { text: 'Describe the event loop in Node.js.', category: 'Technical' },
-  ];
-  const answers = [
-    'The virtual DOM is an in-memory representation of the real DOM. React diffs old and new vDOM trees and only applies minimal changes to the real DOM, improving performance.',
-    'In a migration project, I coordinated cross-functional teams by setting daily check-ins and clear milestones. We delivered two weeks early.',
-    'I would use a base62 encoding of an auto-incremented ID stored in a distributed key-value store like Redis, with a CDN layer for caching popular URLs.',
-    'I tend to over-engineer solutions. I now set time-boxed spikes and validate with stakeholders before diving deep.',
-    'SQL uses structured schemas and ACID transactions, ideal for relational data. NoSQL offers schema flexibility and horizontal scaling for unstructured or high-velocity data.',
-    'I request a private meeting, listen actively, find common ground on the shared goal, and escalate only if necessary.',
-    'Node.js runs JS on a single thread with a non-blocking event loop. Async I/O operations are offloaded to libuv, and callbacks are queued in the event loop for execution.',
-  ];
-  const scores = [82, 74, 91, 68, 85, 77, 88];
-  const rubrics = [
-    { accuracy: 90, clarity: 85, depth: 75 },
-    { accuracy: 70, clarity: 80, depth: 72 },
-    { accuracy: 95, clarity: 88, depth: 90 },
-    { accuracy: 65, clarity: 72, depth: 68 },
-    { accuracy: 88, clarity: 82, depth: 85 },
-    { accuracy: 75, clarity: 80, depth: 76 },
-    { accuracy: 90, clarity: 85, depth: 88 },
-  ];
-  return {
-    date: new Date().toISOString(),
-    targetRole: 'Senior Full Stack Engineer',
-    company: 'Google',
-    questions: questions.map(q => q.text),
-    categories: questions.map(q => q.category),
-    answers,
-    scores,
-    rubrics,
-  };
-}
-
 // ── Score Badge ───────────────────────────────────────────────
 function ScoreBadge({ score }) {
+  if (score == null) return <span className="text-xs text-slate-400">Not evaluated</span>;
   const cls =
     score >= 85 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' :
     score >= 70 ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30' :
@@ -66,6 +25,7 @@ function ScoreTimeline({ scores }) {
   return (
     <div className="flex items-end gap-1 h-12">
       {scores.map((s, i) => {
+        if (s == null) return <span key={i} className="text-xs text-slate-500">Q{i+1}: —</span>;
         const h = Math.round((s / max) * 44);
         const color = s >= 85 ? '#10b981' : s >= 70 ? '#6366f1' : s >= 55 ? '#eab308' : '#ef4444';
         return (
@@ -100,7 +60,7 @@ function RubricBar({ label, value }) {
 
 // ── Main Component ────────────────────────────────────────────
 export default function SessionReplay({ session, onClose }) {
-  const data = session && session.questions?.length ? session : demoSession();
+  const data = session && Array.isArray(session.questions) ? session : {questions: []};
 
   const [expanded, setExpanded] = useState(null);
   const [search, setSearch] = useState('');
@@ -112,10 +72,10 @@ export default function SessionReplay({ session, onClose }) {
 
   const items = data.questions.map((q, i) => ({
     q,
-    a: data.answers?.[i] || '—',
-    score: data.scores?.[i] ?? 0,
-    category: data.categories?.[i] || 'Technical',
-    rubric: data.rubrics?.[i] || { accuracy: 70, clarity: 70, depth: 70 },
+    a: data.answers?.[i] || 'Not answered',
+    score: Number.isFinite(data.scores?.[i]) ? data.scores[i] : null,
+    category: data.categories?.[i] || 'Unspecified',
+    rubric: Array.isArray(data.rubrics?.[i]) ? data.rubrics[i] : [],
   }));
 
   const filtered = useMemo(() => items.filter(item => {
@@ -123,6 +83,7 @@ export default function SessionReplay({ session, onClose }) {
     const matchCat = categoryFilter === 'All' || item.category === categoryFilter;
     const matchScore = (() => {
       if (scoreFilter === 'All') return true;
+      if (item.score == null) return false;
       if (scoreFilter === '90+') return item.score >= 90;
       if (scoreFilter === '70-89') return item.score >= 70 && item.score < 90;
       if (scoreFilter === '50-69') return item.score >= 50 && item.score < 70;
@@ -143,12 +104,12 @@ export default function SessionReplay({ session, onClose }) {
     ];
     items.forEach((item, i) => {
       lines.push(`## Q${i + 1}: ${item.q}`);
-      lines.push(`**Category:** ${item.category} | **Score:** ${item.score}%`);
+      lines.push(`**Category:** ${item.category} | **Score:** ${item.score == null ? "Not evaluated" : `${item.score}%`}`);
       lines.push('');
       lines.push(`**Answer:**`);
       lines.push(item.a);
       lines.push('');
-      lines.push(`**Rubric:** Accuracy ${item.rubric.accuracy}% | Clarity ${item.rubric.clarity}% | Depth ${item.rubric.depth}%`);
+      lines.push(...item.rubric.map(r => `${r.label}: ${r.score}/${r.maxScore}`));
       lines.push('');
       lines.push('---');
       lines.push('');
@@ -162,7 +123,9 @@ export default function SessionReplay({ session, onClose }) {
     URL.revokeObjectURL(url);
   };
 
-  const avgScore = Math.round(items.reduce((s, i) => s + i.score, 0) / (items.length || 1));
+  const scored = items.filter(i => i.score != null).map(i => i.score);
+  const avgScore = scored.length ? Math.round(scored.reduce((s, i) => s + i, 0) / scored.length) : null;
+  if (!items.length) return <div className="p-8 text-slate-400"><h1 className="text-xl font-bold text-white">Session Replay</h1><p className="mt-3">No completed interview available. Complete an interview to view your recorded answers.</p>{onClose && <button className="mt-4 text-indigo-400" onClick={onClose}>Back to sessions</button>}</div>;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -199,8 +162,8 @@ export default function SessionReplay({ session, onClose }) {
         <div className="grid grid-cols-3 gap-4">
           {[
             { label: 'Questions', value: items.length, color: 'text-indigo-400' },
-            { label: 'Avg Score', value: `${avgScore}%`, color: avgScore >= 75 ? 'text-emerald-400' : avgScore >= 55 ? 'text-yellow-400' : 'text-red-400' },
-            { label: 'Top Score', value: `${Math.max(...items.map(i => i.score))}%`, color: 'text-purple-400' },
+            { label: 'Avg Score', value: avgScore == null ? "Not evaluated" : `${avgScore}%`, color: avgScore >= 75 ? 'text-emerald-400' : avgScore >= 55 ? 'text-yellow-400' : 'text-red-400' },
+            { label: 'Top Score', value: scored.length ? `${Math.max(...scored)}%` : "Not evaluated", color: 'text-purple-400' },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
               <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -303,9 +266,7 @@ export default function SessionReplay({ session, onClose }) {
                       <div>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Rubric Breakdown</p>
                         <div className="grid grid-cols-1 gap-2">
-                          <RubricBar label="Accuracy" value={item.rubric.accuracy} />
-                          <RubricBar label="Clarity" value={item.rubric.clarity} />
-                          <RubricBar label="Depth" value={item.rubric.depth} />
+                          {item.rubric.length ? item.rubric.map((r, i) => <RubricBar key={i} label={`${r.label} (${r.score}/${r.maxScore})`} value={Math.round(r.score / r.maxScore * 100)} />) : <p className="text-xs text-slate-400">No rubric evaluation available.</p>}
                         </div>
                       </div>
                     </div>

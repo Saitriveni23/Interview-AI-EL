@@ -58,6 +58,7 @@ export default function VoiceFlashcardsView() {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [feedback, setFeedback] = useState(null);
+  const [evaluating, setEvaluating] = useState(false);
   const [streakCount, setStreakCount] = useState(0);
 
   const recognitionRef = useRef(null);
@@ -127,28 +128,25 @@ export default function VoiceFlashcardsView() {
     setIsListening(false);
   };
 
-  const finishDrill = () => {
+  const finishDrill = async () => {
+    if (evaluating) return;
     if (timerRef.current) clearInterval(timerRef.current);
-    stopListening();
-    setIsActive(false);
-
-    // Score based on keywords
-    const lower = transcript.toLowerCase();
-    const matched = currentCard.keywords.filter(k => lower.includes(k));
-    const coverage = Math.round((matched.length / currentCard.keywords.length) * 100);
-
-    const score = Math.min(100, Math.max(40, coverage + (transcript.length > 80 ? 25 : 10)));
-    const passed = score >= 65;
-
-    if (passed) setStreakCount(prev => prev + 1);
-
-    setFeedback({
-      score,
-      passed,
-      matched,
-      missed: currentCard.keywords.filter(k => !lower.includes(k)),
-      timeTaken: 60 - timeLeft
-    });
+    stopListening(); setIsActive(false); setEvaluating(true);
+    const text = transcript.trim();
+    const matched = currentCard.keywords.filter(k => text.toLowerCase().includes(k));
+    let result = {score:null, feedback:'No speech captured. Not assessed.'};
+    try {
+      if (text) {
+        const response = await fetch('/api/resume/evaluate-answer-llm', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question:currentCard.prompt, answer:text, category:'Technical'})});
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error('Evaluation unavailable');
+        result = data.evaluation;
+      }
+    } catch { result = {score:null, feedback:'Evaluation unavailable. No score generated.'}; }
+    const passed = result.score != null && result.score >= 65;
+    if (passed) setStreakCount(prev => prev + 1); else setStreakCount(0);
+    setFeedback({...result, passed, matched, missed:currentCard.keywords.filter(k => !matched.includes(k)), timeTaken:60-timeLeft});
+    setEvaluating(false);
   };
 
   const nextCard = () => {
@@ -219,7 +217,7 @@ export default function VoiceFlashcardsView() {
           </div>
 
           {/* Controls & Recording */}
-          {!isActive && !feedback && (
+          {!isActive && !feedback && !evaluating && (
             <div className="flex justify-center py-4">
               <button
                 onClick={startDrill}
@@ -258,6 +256,7 @@ export default function VoiceFlashcardsView() {
             </div>
           )}
 
+          {evaluating && <p className="text-slate-400">Evaluating answer content…</p>}
           {/* Feedback & Benchmark Review */}
           {feedback && (
             <div className="p-5 bg-slate-950 rounded-xl border border-slate-800 space-y-4">
@@ -265,15 +264,17 @@ export default function VoiceFlashcardsView() {
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400" />
                   <span className="text-sm font-bold text-white">
-                    Oral Fluency Score: <span className="font-mono text-emerald-400">{feedback.score}%</span>
+                    Answer content score: <span className="font-mono text-emerald-400">{feedback.score == null ? "Not evaluated" : `${feedback.score}%`}</span>
                   </span>
                 </div>
                 <span className="text-xs text-slate-400">Finished in {feedback.timeTaken}s</span>
               </div>
 
+              <p className="text-xs text-slate-400">Oral fluency: Not assessed — transcript alone cannot measure speech delivery reliably.</p>
+              <p className="text-xs text-slate-300">{feedback.feedback}</p>
               <div className="space-y-1.5 text-xs">
                 <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">
-                  Keywords Covered ({feedback.matched.length}/{currentCard.keywords.length}):
+                  Keyword mentions (not proof of correctness) ({feedback.matched.length}/{currentCard.keywords.length}):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {feedback.matched.map((k, i) => (
