@@ -11,7 +11,7 @@ import { isNonAnswer, zeroAnswer, validateSingleEvaluation } from './assessmentI
  * Full offline fallback (regex/keyword scoring) when Gemini is unavailable.
  */
 
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, configuredGeminiKeys } from './geminiClient.js';
 
 // ------------------------------------
 // KEYWORD BANKS FOR OFFLINE SCORING
@@ -160,7 +160,7 @@ function offlineScore(question, answer, category = 'Technical') {
  * @returns {{ score, grade, feedback, strengths, improvements, detectedIssues, rubric }}
  */
 export async function evaluateAnswerWithLLM({ question, answer, category = 'Technical', difficulty = 'Intermediate', personality = 'professional' }) {
-  const apiKey = process.env.GEMINI_API_KEY || null;
+  const apiKey = configuredGeminiKeys()[0] || null;
 
   if (isNonAnswer(answer)) return zeroAnswer();
   if (!apiKey) return { status: 'unavailable', score: null, strengths: [], feedback: 'AI evaluation unavailable. No score generated.' };
@@ -209,7 +209,7 @@ Return ONLY valid JSON (no markdown, no explanation) in this exact structure:
 `;
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = createGeminiClient();
 
     let response;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -248,7 +248,7 @@ Return ONLY valid JSON (no markdown, no explanation) in this exact structure:
  * @returns {{ hasHallucination: bool, issues: string[], confidence: 'high'|'medium'|'low' }}
  */
 export async function detectHallucination({ question, answer, category = 'Technical' }) {
-  const apiKey = process.env.GEMINI_API_KEY || null;
+  const apiKey = configuredGeminiKeys()[0] || null;
 
   // Offline fallback: basic heuristic checks
   if (!apiKey) {
@@ -273,7 +273,7 @@ Return ONLY valid JSON:
 `;
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = createGeminiClient();
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,

@@ -336,11 +336,9 @@ function buildInterviewQuestions(
 
   // Role-targeted questions take first priority so they appear
   // in the interview regardless of local question bank coverage.
-  roleTargetedQuestions.forEach(addQuestion);
-
-  localQuestions.forEach(addQuestion);
-
   geminiQuestions.forEach(addQuestion);
+  roleTargetedQuestions.forEach(addQuestion);
+  localQuestions.forEach(addQuestion);
 
   defaultTechnicalQuestions.forEach(addQuestion);
 
@@ -573,7 +571,8 @@ export default function InterviewPanel({
   onInterviewComplete
 }) {
   // Mode selection — null means show mode picker
-  const [interviewMode, setInterviewMode] = useState(drillPreset ? 'ai-mock' : null);
+  const [interviewMode, setInterviewMode] = useState(drillPreset && redactedResumeText.trim() ? 'ai-mock' : null);
+  const [resumeWarning, setResumeWarning] = useState('');
   const [selectedPersonality, setSelectedPersonality] = useState(drillPreset?.suggestedPersonality || 'professional');
   const [selectedCategory, setSelectedCategory] = useState(drillPreset?.presetType || 'All');
   const [currentDifficulty, setCurrentDifficulty] = useState(drillPreset?.difficulty || 'Intermediate');
@@ -705,6 +704,12 @@ export default function InterviewPanel({
 
   useEffect(() => {
     if (!interviewMode) return; // Don't load until mode is picked
+    if (!redactedResumeText.trim()) {
+      setInterviewMode(null);
+      setLoading(false);
+      setResumeWarning('Please upload and process your resume before starting the interview.');
+      return;
+    }
     const controller = new AbortController();
 
     async function loadQuestions() {
@@ -729,10 +734,7 @@ export default function InterviewPanel({
 
       let geminiQuestions = [];
 
-      if (
-        unknownSkills.length > 0 &&
-        localQuestions.length < 3
-      ) {
+      {
         try {
           const response = await fetch(
             "/api/resume/generate-questions",
@@ -742,7 +744,8 @@ export default function InterviewPanel({
                 "Content-Type": "application/json"
               },
               body: JSON.stringify({
-                skills: unknownSkills
+                skills: skills.length ? skills : [targetInfo?.role || "Software Engineering"],
+                targetInfo, personality: selectedPersonality
               }),
               signal: controller.signal
             }
@@ -909,9 +912,13 @@ export default function InterviewPanel({
         }
       );
 
-      const data = await response.json();
-      if (!response.ok || !data.success || data.evaluation?.status !== 'completed') {
-        throw new Error(data.evaluation?.message || data.error || 'Evaluation unavailable. No score was generated.');
+      const raw = await response.text();
+      let data;
+      try { data = JSON.parse(raw); } catch {
+        throw new Error(`Evaluation server returned no valid JSON (HTTP ${response.status}). Check that the backend is running, then retry. Your answers are retained.`);
+      }
+      if (!data || !response.ok || !data.success || data.evaluation?.status !== 'completed') {
+        throw new Error(data?.evaluation?.message || data?.error || 'Evaluation unavailable. No score was generated.');
       }
       recordInterviewEvaluation(data.evaluation);
       try { saveAssessmentReplay(data.evaluation, targetInfo, answers); } catch { setEvaluationError('Evaluation completed, but local replay could not be saved.'); }
@@ -946,6 +953,8 @@ export default function InterviewPanel({
   // Show mode selection screen first
   if (!interviewMode) {
     return (
+      <>
+      {resumeWarning && <p role="alert" className="text-amber-400 p-4">{resumeWarning}</p>}
       <ModeSelectionScreen
         targetInfo={targetInfo}
         selectedPersonality={selectedPersonality}
@@ -953,10 +962,16 @@ export default function InterviewPanel({
         selectedCategory={selectedCategory}
         onSelectCategory={setSelectedCategory}
         onSelectMode={(mode) => {
+          if (!redactedResumeText.trim()) {
+            setResumeWarning('Please upload and process your resume before starting the interview.');
+            return;
+          }
+          setResumeWarning('');
           setLoading(true);
           setInterviewMode(mode);
         }}
       />
+      </>
     );
   }
 
@@ -1253,6 +1268,7 @@ export default function InterviewPanel({
 
             {/* STAR Framework Real-time Assessment Coach */}
             {(() => {
+              if (!["Behavioral", "Situational"].includes(questions[currentQuestion]?.category)) return null;
               const star = analyzeSTAR(answer);
               if (!star) return null;
               return (
@@ -1329,7 +1345,7 @@ export default function InterviewPanel({
                     <span>
                       {evaluating
                         ? "Evaluating Answers..."
-                        : evaluation?.status === "unavailable"
+                        : evaluationError
                         ? "Retry AI Evaluation"
                         : "Generate AI Evaluation & Report"}
                     </span>

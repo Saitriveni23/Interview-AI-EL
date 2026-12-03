@@ -81,7 +81,7 @@ export default function SkillParserView({
 
   // Layer 2 factuality verification
   const [claimText, setClaimText] = useState(
-    'Candidate led a team of 4 frontend engineers and optimized PostgreSQL queries.'
+    ''
   );
   const [verificationResult, setVerificationResult] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);

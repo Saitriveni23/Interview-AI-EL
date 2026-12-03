@@ -430,7 +430,7 @@ router.post('/generate-questions', async (req, res) => {
       });
     }
 
-    const questions = await generateGeminiQuestions(skills);
+    const questions = await generateGeminiQuestions(skills, { targetInfo: req.body.targetInfo, personality: req.body.personality });
 
     return res.json({
       success: true,

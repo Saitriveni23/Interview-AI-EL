@@ -1,5 +1,5 @@
 import { isNonAnswer } from './assessmentIntegrity.js';
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, configuredGeminiKeys } from './geminiClient.js';
 
 const MODEL_NAME = 'gemini-3-flash-preview';
 
@@ -452,7 +452,7 @@ export async function evaluateInterview({
     }
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = configuredGeminiKeys()[0];
 
   if (!apiKey) {
     return unavailableEvaluation(
@@ -460,7 +460,7 @@ export async function evaluateInterview({
     );
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = createGeminiClient();
 
   // ==========================================
   // 7. GEMINI EVALUATION PROMPT

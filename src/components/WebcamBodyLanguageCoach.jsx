@@ -16,13 +16,7 @@ import { analyzeVideoFrame } from '../services/videoAnalysisService.js';
 export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [hasPermission, setHasPermission] = useState(null);
-  const [metrics, setMetrics] = useState({
-    eyeContactScore: 84,
-    framingScore: 88,
-    lightingScore: 78,
-    composureScore: 85,
-    tips: ['Looking confident! Maintain consistent gaze toward the camera lens.']
-  });
+  const [metrics, setMetrics] = useState(null);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -52,7 +46,7 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
 
       // Analyze frames every 600ms for lightweight CPU performance
       intervalRef.current = setInterval(() => {
-        if (canvasRef.current && videoRef.current && videoRef.current.readyState >= 2) {
+        if (canvasRef.current && videoRef.current && videoRef.current.readyState === 4) {
           const res = analyzeVideoFrame(canvasRef.current, videoRef.current);
           setMetrics(res);
           if (onMetricsUpdate) onMetricsUpdate(res);
@@ -75,6 +69,7 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
       intervalRef.current = null;
     }
     setCameraActive(false);
+    setMetrics(null);
   };
 
   useEffect(() => {
@@ -156,7 +151,7 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
           <canvas ref={canvasRef} width={240} height={180} className="hidden" />
 
           {/* Live HUD overlay on video */}
-          {cameraActive && (
+          {cameraActive && metrics && (
             <div className="absolute top-2 left-2 right-2 flex items-center justify-between text-[10px] font-mono pointer-events-none">
               <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
@@ -170,7 +165,7 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
         </div>
 
         {/* Real-time telemetry cards */}
-        <div className="md:col-span-5 flex flex-col justify-between space-y-3">
+        {cameraActive && metrics ? <div className="md:col-span-5 flex flex-col justify-between space-y-3">
           <div className="grid grid-cols-2 gap-2 text-xs">
             {/* Eye Contact score */}
             <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 space-y-1">
@@ -239,7 +234,7 @@ export default function WebcamBodyLanguageCoach({ onMetricsUpdate }) {
               {metrics.tips[0] || 'Keep head centered and gaze level with the top third of the frame.'}
             </p>
           </div>
-        </div>
+        </div> : <p className="md:col-span-5 text-slate-400 text-sm">{cameraActive ? "Waiting for camera measurements…" : "Camera paused. No live measurements."}</p>}
       </div>
     </div>
   );

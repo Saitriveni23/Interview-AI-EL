@@ -6,13 +6,13 @@
  * 3. Layer 2 Resume Claim Verification
  */
 
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, configuredGeminiKeys } from './geminiClient.js';
 import { getStudyMaterialForSkill, getStudyMaterialsForSkills } from '../data/studyMaterials.js';
 
 export class LLMService {
 
   constructor() {
-    this.apiKey = process.env.GEMINI_API_KEY || null;
+    this.apiKey = configuredGeminiKeys()[0] || null;
   }
 
   /**
@@ -543,7 +543,7 @@ const fallbackPlan = () => {
     // return the instant, verified battle-tested curriculum!
     // ------------------------------------
 
-    if (planMode === 'fixed' || !this.apiKey) {
+    if (planMode === 'fixed' || !configuredGeminiKeys().length) {
       if (planMode === 'fixed') {
         console.info('User selected Structured Fixed Curriculum mode.');
       } else {
@@ -559,9 +559,7 @@ const fallbackPlan = () => {
 
     try {
 
-      const ai = new GoogleGenAI({
-        apiKey: this.apiKey
-      });
+      const ai = createGeminiClient();
 
       const prompt = `
 You are an expert technical career mentor.

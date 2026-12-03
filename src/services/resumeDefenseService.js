@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient, configuredGeminiKeys } from './geminiClient.js';
 
 /**
  * Extracts quantifiable metrics, architectural claims, and leadership points from resume text.
@@ -139,7 +139,7 @@ export async function evaluateDefenseResponse(options = {}) {
 
   const cleanAns = (defenseText || '').trim();
   const wordCount = cleanAns ? cleanAns.split(/\s+/).filter(Boolean).length : 0;
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = configuredGeminiKeys()[0];
 
   // 1. Check for vague or gibberish responses
   const isGibberish =
@@ -172,7 +172,7 @@ export async function evaluateDefenseResponse(options = {}) {
   // 2. Try Gemini evaluation if available and network is active
   if (apiKey) {
     try {
-      const ai = new GoogleGenAI({ apiKey });
+      const ai = createGeminiClient();
       const prompt = `
 You are an expert technical interviewer cross-examining a candidate's resume claim.
 Resume Claim: "${claimText}"
